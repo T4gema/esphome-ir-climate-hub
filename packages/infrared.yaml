@@ -38,7 +38,8 @@ climate:
     transmitter_id: ir_tx
     receiver_id: ir_rx
     sensor: temperature # from the SHT41
-    # Through the printed case about 9 messages out of 10 arrive, so every command is sent twice.
+    # Every command is sent twice, in case one is lost: with one LED aimed at the unit, 18 messages
+    # out of 20 arrived. With three LEDs aimed 10 out of 10 did: then on_control can be removed.
     # on_control fires for the web page and the automation, not for the original remote.
     on_control:
       - if:
