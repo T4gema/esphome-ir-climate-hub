@@ -24,24 +24,19 @@ off. No cloud, no app, no account, and it works without Home Assistant too.
 
 *The Remotes tab, with example devices.*
 
-## Just want the components?
+## Just want the Remotes page?
 
-Both work in your own ESPHome project, without this hardware:
+The `ir_remotes` component works in your own ESPHome project, without this hardware:
 
 ```yaml
 external_components:
   - source: github://T4gema/esphome-ir-climate-hub@main
-    components: [ir_remotes, haier_tundra]
+    components: [ir_remotes]
 ```
 
-- **`ir_remotes`** adds the "Remotes" tab to the ESPHome web server. It needs an ESP32 with `esp-idf`,
-  `web_server`, a `remote_receiver` and a `remote_transmitter`: see [`packages/ir_remotes.yaml`](packages/ir_remotes.yaml).
-  It replaces the page at `/`; the original one is in the first tab. Codes are sent at 38 kHz.
-- **`haier_tundra`** is a patched copy of the ESPHome component. Its messages match the ones of the
-  original YR-HD01 remote: the stock component always declares the POWER button, this copy declares the button that
-  matches the change. **Whether this is needed is not confirmed yet.** Changes made while our unit was running were
-  ignored before, but the IR signal was also weak at the time. A side-by-side test is planned; try the stock component
-  first. Based on ESPHome 2026.11.3.
+It adds the "Remotes" tab to the ESPHome web server. It needs an ESP32 with `esp-idf`, `web_server`, a `remote_receiver`
+and a `remote_transmitter`: see [`packages/ir_remotes.yaml`](packages/ir_remotes.yaml). It replaces the page at `/`; the
+original one is in the first tab. Codes are sent at 38 kHz.
 
 ## Project status
 
@@ -50,7 +45,7 @@ This is a young project, built and used by one person. What has been tried and w
 | Part | Status |
 |---|---|
 | SHT41, web page, WiFi updates | Working on real hardware |
-| Haier control: on/off, mode, temperature | Working on real hardware, at 2.6 m |
+| Haier control: on/off, mode, temperature | Working on real hardware at 2.6 m, without the case body: 20 of 20 temperature changes received |
 | Learning and sending a TV remote | Working on real hardware |
 | Printed frame with the boards mounted | Printed and fits; `tuya_holes_cc` then raised by 0.5 mm, not reprinted |
 | Case body with IR grilles | Designed, **not printed yet**. An earlier body with small holes blocked the IR |
@@ -151,7 +146,7 @@ STL files in [`case/stl/`](case/stl/), STEP in [`case/case.step`](case/case.step
 1. Put the M2 nuts under the Tuya shelf and screw down the Tuya board: LEDs up, USB to the rear.
 2. Stand the ESP32 against its two posts, pins to the rear, and hold it with a cable tie.
 3. Tie the SHT41 behind the front slots, away from the ESP32.
-4. Bend the IR LEDs slightly towards the air conditioner. This made the difference between working and not working.
+4. Bend the IR LEDs slightly towards the air conditioner. Aim matters: with the LEDs flat, many commands were lost.
 5. Slide two nuts into the columns of the body and close it with two screws from below.
 
 **USB insert:** pick the smallest one your plug passes through without force, and push it in from the outside.
@@ -174,8 +169,6 @@ Before posting a log or a file, remove your WiFi name, passwords and keys.
 
 ## License
 
-[GPL-3.0](LICENSE). `components/haier_tundra` is a modified copy of the
-[ESPHome](https://github.com/esphome/esphome) component by @fauxpark and the ESPHome contributors, under the
-[ESPHome license](components/haier_tundra/LICENSE-ESPHOME): GPLv3 for the C++ files, MIT for the Python files.
+[GPL-3.0](LICENSE).
 
 Not affiliated with Tuya, Haier, IKEA or ESPHome. You modify your hardware at your own risk.

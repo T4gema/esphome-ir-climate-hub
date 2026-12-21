@@ -1,11 +1,5 @@
 # The ESP32 drives the LEDs and reads the receiver of a Tuya IRC02 IR blaster, whose
 # WiFi module (CB3S) is kept off by tying CEN to GND. Wiring: README.md.
-# haier_tundra is a patched copy of the ESPHome component: see haier_tundra.cpp.
-external_components:
-  - source:
-      type: local
-      path: components
-    components: [haier_tundra]
 
 # GPIO25 drives 4 transistors at once: use the maximum drive strength (40 mA instead of 20).
 # Set here because remote_transmitter ignores drive_strength.
