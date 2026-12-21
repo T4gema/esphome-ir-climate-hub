@@ -1,0 +1,19 @@
+name: Build
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  esphome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install esphome==2026.11.3
+      - name: Compile with throw-away secrets
+        run: |
+          sed "s#PASTE_YOUR_KEY_HERE#$(openssl rand -base64 32)#" secrets.example.yaml > secrets.yaml
+          esphome compile ir-climate-hub.yaml

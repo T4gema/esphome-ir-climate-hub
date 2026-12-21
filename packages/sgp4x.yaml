@@ -1,0 +1,25 @@
+# SGP40 or SGP41: VOC index (1-500, 100 = recent average of the room).
+# Needs sht41.yaml for the compensation. Learns its baseline in about 12 hours.
+sensor:
+  - platform: sgp4x
+    voc_index:
+      id: voc_index
+      name: VOC index
+    # SGP41 only (the SGP40 does not measure NOx):
+    # nox_index:
+    #   name: NOx index
+    compensation:
+      humidity_source: humidity
+      temperature_source: temperature
+
+text_sensor:
+  - platform: template
+    name: VOC air quality
+    update_interval: 30s
+    lambda: |-
+      float v = id(voc_index).state;
+      if (isnan(v) || id(uptime_s).state < 3600) return {"Calibrating"};
+      if (v <= 150) return {"Normal"};
+      if (v <= 250) return {"VOC rising: ventilate"};
+      if (v <= 400) return {"VOC high: ventilate now"};
+      return {"VOC very high: ventilate and leave the room"};

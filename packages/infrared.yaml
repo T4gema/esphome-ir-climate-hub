@@ -1,0 +1,46 @@
+# The ESP32 drives the LEDs and reads the receiver of a Tuya IRC02 IR blaster, whose
+# WiFi module (CB3S) is kept off by tying CEN to GND. Wiring: README.md.
+# haier_tundra is a patched copy of the ESPHome component: see haier_tundra.cpp.
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [haier_tundra]
+
+# GPIO25 drives 4 transistors at once: use the maximum drive strength (40 mA instead of 20).
+# Set here because remote_transmitter ignores drive_strength.
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            gpio_set_drive_capability(GPIO_NUM_25, GPIO_DRIVE_CAP_3);
+            gpio_drive_cap_t strength;
+            gpio_get_drive_capability(GPIO_NUM_25, &strength);
+            ESP_LOGI("infrared", "GPIO25 drive strength: level %d of 3", (int) strength);
+
+remote_transmitter:
+  id: ir_tx
+  pin: GPIO25
+  carrier_duty_percent: 50%
+  non_blocking: true
+
+remote_receiver:
+  id: ir_rx
+  pin:
+    number: GPIO26
+    inverted: true
+    mode: INPUT_PULLUP
+  dump: all # received codes are logged: handy to identify an unknown remote
+  tolerance: 25%
+  idle: 25ms # air conditioner remotes send long messages
+
+# Another brand? Replace this with any ESPHome climate_ir platform.
+# receiver_id keeps the state in sync with the original remote.
+climate:
+  - platform: haier_tundra
+    id: ac
+    name: Air conditioner
+    transmitter_id: ir_tx
+    receiver_id: ir_rx
+    sensor: temperature # from the SHT41

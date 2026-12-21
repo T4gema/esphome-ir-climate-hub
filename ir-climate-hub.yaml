@@ -1,0 +1,50 @@
+# ESPHome IR climate hub: ESP32 DevKit (30 pin) + SHT41 + the IR hardware of a Tuya IRC02.
+# Every feature is a module in packages/: uncomment a line to enable it. Wiring: README.md.
+substitutions:
+  node_name: ir-climate-hub
+  friendly_name: IR Climate Hub
+  room: living-room # only used in the MQTT topics
+
+packages:
+  - !include packages/base.yaml
+  # Network: enable ONLY ONE of these two
+  - !include packages/wifi.yaml           # main network
+  # - !include packages/wifi-guest.yaml   # isolated guest network (use together with mqtt.yaml)
+  # - !include packages/mqtt.yaml         # publish to an MQTT broker over TLS
+  - !include packages/web_server.yaml
+  - !include packages/sht41.yaml          # temperature and humidity
+  - !include packages/infrared.yaml       # Tuya LEDs and receiver, Haier air conditioner
+  - !include packages/climate-automation.yaml # on-device thermostat / dehumidifier, off by default
+  - !include packages/ir_remotes.yaml     # "Remotes" tab: learn any IR remote from the browser
+  # - !include packages/sgp4x.yaml        # VOC index (SGP40 / SGP41)
+  # - !include packages/vindriktning.yaml # PM2.5 from an IKEA VINDRIKTNING
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+# Home Assistant: uncomment. ESPHome wants the same key for api and ota.
+# api:
+#   encryption:
+#     key: !secret ota_key
+
+# The blue on-board LED blinks when something is wrong (e.g. no WiFi)
+status_led:
+  pin: GPIO2
+
+# Shared by the SHT41 (0x44) and the SGP40/SGP41 (0x59), powered at 3.3 V
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+  frequency: 100kHz
+
+sensor:
+  - platform: wifi_signal
+    name: WiFi signal
+    update_interval: 60s
+
+  - platform: uptime
+    id: uptime_s
+    name: Uptime
+    update_interval: 60s

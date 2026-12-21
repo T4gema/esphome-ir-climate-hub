@@ -1,0 +1,11 @@
+esphome:
+  name: ${node_name}
+  friendly_name: ${friendly_name}
+
+logger:
+
+# "api:" is only needed for Home Assistant: see the main file. It shares this key.
+ota:
+  - platform: esphome
+    encryption:
+      key: !secret ota_key

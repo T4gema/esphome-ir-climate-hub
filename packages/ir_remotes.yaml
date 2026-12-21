@@ -1,0 +1,11 @@
+# "Remotes" tab: add IR devices by learning the buttons of the original remote.
+# Needs infrared.yaml and web_server.yaml. Codes are stored in the flash of the board.
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [ir_remotes]
+
+ir_remotes:
+  receiver_id: ir_rx
+  transmitter_id: ir_tx

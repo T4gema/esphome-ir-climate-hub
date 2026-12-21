@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IR Climate Hub</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f4f2;--card:#fff;--text:#1c1e1f;--muted:#63696c;--line:#d9dbda;--acc:#0b6b5d;--on-acc:#fff;--red:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#141617;--card:#1f2224;--text:#eceeee;--muted:#a2a9ac;--line:#363b3e;--acc:#63c9b6;--on-acc:#0d2621;--red:#ff8a80}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+nav{display:flex;gap:4px;padding:0 12px;background:var(--card);border-bottom:1px solid var(--line)}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:14px 14px 11px;color:var(--muted)}
+nav button[aria-selected=true]{color:var(--text);border-color:var(--acc);font-weight:600}
+iframe{flex:1;width:100%;border:0}
+main{flex:1;overflow:auto;width:100%;max-width:820px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.35rem;margin:0}
+h2{font-size:1.1rem;margin:0;overflow-wrap:anywhere}
+h3{font-size:.9rem;margin:24px 0 8px;color:var(--muted);font-weight:600}
+p{margin:8px 0;color:var(--muted)}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}
+button.danger{color:var(--red)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+label{display:block;margin:14px 0}
+label span{display:block;margin-bottom:4px;font-size:.9rem;color:var(--muted)}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.device{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 12px}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:12px}
+.keys button{overflow-wrap:anywhere;padding:8px 6px}
+.keys button.empty{border-style:dashed;color:var(--muted)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+dialog{width:min(440px,calc(100vw - 24px));border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--card);color:var(--text)}
+dialog::backdrop{background:#0009}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:10px 16px;border-radius:8px;background:var(--text);color:var(--bg)}
+progress{width:100%;accent-color:var(--acc)}
+</style>
+</head>
+<body>
+<nav role="tablist">
+  <button role="tab" id="t1" aria-controls="panel" aria-selected="true">Dashboard</button>
+  <button role="tab" id="t2" aria-controls="ir_remotes" aria-selected="false">Remotes</button>
+</nav>
+<iframe id="panel" role="tabpanel" aria-labelledby="t1" title="Dashboard" src="/?panel=1"></iframe>
+<main id="ir_remotes" role="tabpanel" aria-labelledby="t2" hidden>
+  <div class="head"><h1>Remotes</h1><button class="primary" id="add">Add device</button></div>
+  <div id="list"></div>
+</main>
+
+<dialog id="dDev"><form method="dialog">
+  <h2 id="dTitle"></h2>
+  <label><span>Category</span><select id="cat"></select></label>
+  <label><span>Name</span><input id="name" maxlength="40" required placeholder="Living room TV"></label>
+  <label><span>Sends per press (raise it if the device misses some)</span>
+    <select id="times"><option>1<option>2<option>3</select></label>
+  <div class="actions"><button class="primary" type="submit" value="ok">Save</button>
+    <button type="button" data-close>Cancel</button>
+    <button type="button" class="danger" id="delete">Delete device</button></div>
+</form></dialog>
+
+<dialog id="dKey">
+  <h2 id="kTitle"></h2>
+  <label><span>Button name</span><input id="kName" maxlength="24"></label>
+  <p id="kText" aria-live="polite"></p>
+  <progress id="kBar" max="20" value="0" hidden></progress>
+  <div class="actions">
+    <button class="primary" id="kLearn">Learn</button>
+    <button id="kTest">Test</button>
+    <button class="primary" id="kSave">Save</button>
+    <button data-close>Close</button>
+    <button class="danger" id="kDelete">Delete button</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const CAT={
+ tv:['TV',['Power','Volume +','Volume −','Mute','Channel +','Channel −','Input','Up','Down','Left','Right','OK','Back']],
+ audio:['Soundbar and audio',['Power','Volume +','Volume −','Mute','Input']],
+ fan:['Fan',['Power','Speed','Swing','Timer']],
+ lights:['Lights',['On','Off','Brighter','Dimmer']],
+ other:['Other',['Power']]};
+const $=i=>document.getElementById(i);
+let data={d:[]},rev=0,loaded=false,editing=null,busy=false;
+
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+let toastTimer;
+function notify(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000)}
+async function api(action,post=true,body){
+  let r;
+  try{r=await fetch('/ir_remotes/'+action,{method:post?'POST':'GET',cache:'no-store',
+    headers:body?{'Content-Type':'application/json'}:{},body:body})}
+  catch(e){throw new Error('The board is not responding. Try again.')}
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error(j.error||'Error '+r.status);
+  return j;
+}
+// One operation at a time; errors go to the toast
+async function run(f){if(busy)return;busy=true;try{await f()}catch(e){notify(e.message)}finally{busy=false}}
+async function load(){const j=await api('data',false);rev=j.rev;data=j.index;loaded=true;render()}
+// Edits a copy and adopts it only once the board has saved it
+async function save(change){
+  const n=structuredClone(data);change(n);
+  const j=await api('save?rev='+rev,true,JSON.stringify(n));
+  rev=j.rev;data=n;render();
+}
+async function cleanup(ids){for(const i of ids)if(i)try{await api('delete?id='+i)}catch(e){}}
+
+function render(){
+  const box=$('list');box.replaceChildren();
+  if(!data.d.length){box.append(el('p','No devices yet. Add one, then learn the buttons from its remote.'));return}
+  for(const [c,[catName]] of Object.entries(CAT)){
+    const items=data.d.map((x,i)=>[x,i]).filter(([x])=>(CAT[x.c]?x.c:'other')===c);
+    if(!items.length)continue;
+    box.append(el('h3',catName));
+    for(const [x,i] of items){
+      const s=el('section',null,'device'),t=el('div',null,'head');
+      t.append(el('h2',x.n));
+      const a=el('div',null,'actions');a.style.marginTop=0;
+      const m=el('button',editing===i?'Done':'Edit buttons');m.onclick=()=>{editing=editing===i?null:i;render()};
+      const o=el('button','Settings');o.onclick=()=>openDevice(i);
+      a.append(m,o);t.append(a);s.append(t);
+      const g=el('div',null,'keys');
+      x.k.forEach((k,j)=>{
+        if(editing!==i&&!k.i)return;
+        const b=el('button',k.n,k.i?'':'empty');
+        b.onclick=editing===i?()=>openKey(i,j):()=>send(b,k.i,x.r);
+        g.append(b);
+      });
+      if(editing===i){const b=el('button','+ Button','empty');b.onclick=()=>openKey(i,-1);g.append(b)}
+      s.append(g);
+      if(editing===i)s.append(el('p','Tap a button to learn it. Dashed ones are still empty.'));
+      else if(!x.k.some(k=>k.i))s.append(el('p','No buttons learned: tap "Edit buttons".'));
+      box.append(s);
+    }
+  }
+}
+async function send(b,id,times){
+  b.disabled=true;
+  try{await api('send?id='+id+'&times='+(times||1))}catch(e){notify(e.message)}
+  setTimeout(()=>b.disabled=false,250);
+}
+
+// Device
+let iDev=-1;
+for(const [c,[n]] of Object.entries(CAT)){const o=el('option',n);o.value=c;$('cat').append(o)}
+function openDevice(i){
+  iDev=i;const x=data.d[i];
+  $('dTitle').textContent=x?'Settings':'New device';
+  $('cat').value=x&&CAT[x.c]?x.c:'tv';$('name').value=x?x.n:'';$('times').value=x?x.r:1;
+  $('delete').hidden=!x;$('dDev').showModal();
+}
+$('add').onclick=()=>loaded?openDevice(-1):run(load);
+$('dDev').querySelector('form').onsubmit=e=>{
+  e.preventDefault();const n=$('name').value.trim(),c=$('cat').value,r=+$('times').value;
+  if(!n){$('name').focus();return}
+  run(async()=>{
+    const i=iDev;
+    if(i<0)editing=data.d.length;
+    try{await save(q=>{if(i<0)q.d.push({n,c,r,k:CAT[c][1].map(t=>({n:t,i:0}))});else Object.assign(q.d[i],{n,c,r})})}
+    catch(e){if(i<0)editing=null;throw e}
+    $('dDev').close();
+  });
+};
+$('delete').onclick=()=>{
+  const x=data.d[iDev];
+  if(!confirm('Delete "'+x.n+'" and all its buttons?'))return;
+  run(async()=>{const ids=x.k.map(k=>k.i);editing=null;await save(q=>q.d.splice(iDev,1));$('dDev').close();await cleanup(ids)});
+};
+
+// Button
+let iD=0,iK=-1,phase='',round=0;
+function showPhase(f,text){
+  phase=f;$('kText').textContent=text;
+  const k=iK>=0?data.d[iD].k[iK]:null;
+  $('kBar').hidden=f!=='waiting';
+  $('kLearn').hidden=f==='waiting';$('kLearn').textContent=f==='captured'||(k&&k.i)?'Learn again':'Learn';
+  $('kLearn').className=f==='captured'?'':'primary';
+  $('kTest').hidden=!(f==='captured'||(f!=='waiting'&&k&&k.i));
+  $('kSave').hidden=f==='waiting'||(f!=='captured'&&!k);
+  $('kSave').textContent=f==='captured'?'Save':'Save name';
+  $('kDelete').hidden=!k||f==='waiting';
+}
+function openKey(i,j){
+  iD=i;iK=j;const k=j>=0?data.d[i].k[j]:null;
+  $('kTitle').textContent=data.d[i].n;$('kName').value=k?k.n:'';
+  showPhase('ready',k&&k.i?'This button is already learned.':'Hold the remote 20–50 cm from the receiver, then tap Learn.');
+  $('dKey').showModal();
+}
+$('kLearn').onclick=()=>run(async()=>{
+  const mine=++round;await api('learn');
+  showPhase('waiting','Press the button on the remote once…');
+  const t0=Date.now();
+  (async()=>{
+    let errors=0;
+    while(mine===round){
+      await new Promise(r=>setTimeout(r,500));
+      if(mine!==round)return;
+      $('kBar').value=(Date.now()-t0)/1000;
+      let s;
+      try{s=await api('status',false);errors=0}
+      catch(e){if(++errors<6)continue;showPhase('error',e.message);return}
+      if(mine!==round)return;
+      if(s.status==='captured'){showPhase('captured','Signal received. Test it, then save.');return}
+      if(s.status!=='waiting'){showPhase('error','No signal received. Move the remote closer and try again.');return}
+    }
+  })();
+});
+$('kTest').onclick=()=>run(async()=>{
+  const x=data.d[iD];
+  await api(phase==='captured'?'test?times='+x.r:'send?id='+x.k[iK].i+'&times='+x.r);notify('Signal sent');
+});
+$('kSave').onclick=()=>run(async()=>{
+  const n=$('kName').value.trim();if(!n){$('kName').focus();notify('Enter the button name');return}
+  const k=iK>=0?data.d[iD].k[iK]:null;
+  if(phase!=='captured'){await save(q=>{q.d[iD].k[iK].n=n});$('dKey').close();return}
+  const {id}=await api('store');
+  try{await save(q=>{if(k)q.d[iD].k[iK]={n,i:id};else q.d[iD].k.push({n,i:id})})}
+  catch(e){await cleanup([id]);showPhase('error','Not saved: '+e.message);throw e}
+  $('dKey').close();notify('Button saved');
+  if(k)await cleanup([k.i]);
+});
+$('kDelete').onclick=()=>{
+  const k=data.d[iD].k[iK];
+  if(k.i&&!confirm('Delete the button "'+k.n+'"?'))return;
+  run(async()=>{await save(q=>q.d[iD].k.splice(iK,1));$('dKey').close();await cleanup([k.i])});
+};
+$('dKey').addEventListener('close',()=>{round++;if(phase==='waiting'||phase==='captured')api('cancel').catch(()=>{});phase=''});
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
+
+// Tabs
+function showTab(n){
+  const remotes=n==='ir_remotes';
+  $('panel').hidden=remotes;$('ir_remotes').hidden=!remotes;
+  $('t1').setAttribute('aria-selected',!remotes);$('t2').setAttribute('aria-selected',remotes);
+  if(remotes&&!loaded)run(load);
+}
+$('t1').onclick=()=>{location.hash='';showTab('')};
+$('t2').onclick=()=>{location.hash='ir_remotes';showTab('ir_remotes')};
+showTab(location.hash.slice(1));
+
+// The drop-downs of the ESPHome page do not follow changes made elsewhere (remote, automation):
+// they keep the last choice, and picking it again sends nothing. Here they are realigned.
+const stale=new WeakMap();
+function panelSelects(n,l=[]){
+  for(const e of n.querySelectorAll('*')){if(e.localName==='select')l.push(e);if(e.shadowRoot)panelSelects(e.shadowRoot,l)}
+  return l;
+}
+// On phones the ESPHome page truncates names and sliders overflow:
+// here names wrap and wide controls move below, at full width.
+const PHONE_CSS=`@media(max-width:640px){
+.entity-row{flex-wrap:wrap;padding:4px 0}
+.entity-row>:first-child{flex:0 0 36px}
+.entity-row>:first-child:empty{flex-basis:8px}
+.entity-row>:nth-child(2){flex:1 1 0;min-width:0;margin:0 8px 0 4px;text-wrap:wrap;overflow:visible;overflow-wrap:anywhere}
+.entity-row>:nth-child(3){flex:0 1 auto;max-width:60%;margin:0 12px 0 0}
+.entity-row:has(esp-range-slider,.range,.climate-wrap)>:nth-child(3){flex:1 0 100%;max-width:100%;margin:0;padding:8px 14px 10px;box-sizing:border-box;align-items:center}
+.entity-row:has(esp-range-slider)>:nth-child(3)>esp-range-slider{flex:1;min-width:0;margin:0}
+.climate-row{align-items:center;margin:4px 0}
+.climate-row>label{width:auto;min-width:70px}
+.climate-row>esp-range-slider{flex:1 1 100%;min-width:0;margin-top:14px}
+select{min-height:36px;font-size:16px;max-width:100%}
+}`;
+const styled=new WeakSet();
+function adaptPhone(n,w){
+  for(const e of n.querySelectorAll('*')){
+    const r=e.shadowRoot;if(!r)continue;
+    if(!styled.has(r)&&r.querySelector('.entity-row')){
+      const c=new w.CSSStyleSheet();c.replaceSync(PHONE_CSS);
+      r.adoptedStyleSheets=[...r.adoptedStyleSheets,c];styled.add(r);
+    }
+    adaptPhone(r,w);
+  }
+}
+setInterval(()=>{
+  const d=$('panel').contentDocument;if(!d||document.hidden)return;
+  adaptPhone(d,d.defaultView);
+  for(const m of panelSelects(d)){
+    const actual=[...m.options].find(o=>o.hasAttribute('selected'));
+    if(!actual||actual.value===m.value){stale.delete(m);continue}
+    const n=(stale.get(m)||0)+1;stale.set(m,n);
+    if(n>=3){m.value=actual.value;stale.delete(m)} // gives the board time to confirm a choice just made
+  }
+},700);
+</script>
+</body>
+</html>

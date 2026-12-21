@@ -1,0 +1,11 @@
+# Publishes to an internet MQTT broker (e.g. HiveMQ Cloud) over TLS.
+# Home Assistant, connected to the same broker, discovers the entities by itself.
+mqtt:
+  broker: !secret mqtt_broker
+  port: 8883
+  username: !secret mqtt_username
+  password: !secret mqtt_password
+  certificate_authority: !secret mqtt_ca
+  topic_prefix: home/${room}/${node_name}
+  log_topic: null # logs never leave the house
+  reboot_timeout: 0s # do not reboot when the broker is unreachable

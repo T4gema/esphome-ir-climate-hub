@@ -1,0 +1,10 @@
+# Guest network, instead of wifi.yaml (never enable both).
+# On an isolated guest network the board only reaches the internet: no web page and
+# no OTA updates from your PC. Enable mqtt.yaml and check that it works first.
+wifi:
+  ssid: !secret wifi_guest_ssid
+  password: !secret wifi_guest_password
+  power_save_mode: none
+  ap:
+    ssid: ${node_name}
+    password: !secret ap_password

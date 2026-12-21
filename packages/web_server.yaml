@@ -1,0 +1,7 @@
+web_server:
+  version: 3
+  local: true # served by the board, works without internet
+  auth:
+    type: digest
+    username: !secret web_username
+    password: !secret web_password

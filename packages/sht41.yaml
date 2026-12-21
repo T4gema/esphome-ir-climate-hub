@@ -1,0 +1,40 @@
+# SHT41 (SHT40/SHT45 work too): temperature and humidity every 10 s.
+# The ESP32 warms the case: "Temperature correction", on the web page, is added to the reading.
+# Set it with the case closed, after at least one hour. Humidity is recalculated accordingly.
+number:
+  - platform: template
+    id: temp_correction
+    name: Temperature correction
+    icon: mdi:thermometer-check
+    entity_category: config
+    unit_of_measurement: °C
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    min_value: -5
+    max_value: 2
+    step: 0.1
+
+sensor:
+  - platform: sht4x
+    update_interval: 10s
+    temperature:
+      id: temperature
+      name: Temperature
+      accuracy_decimals: 1
+      filters:
+        - lambda: |-
+            const float c = id(temp_correction).state;
+            return isnan(c) ? x : x + c;
+    humidity:
+      id: humidity
+      name: Humidity
+      accuracy_decimals: 0
+      filters:
+        # Same water vapour, different temperature: the relative humidity changes
+        - lambda: |-
+            const float c = id(temp_correction).state, real = id(temperature).state;
+            if (isnan(c) || isnan(real) || c == 0.0f) return x;
+            auto sat = [](float t) { return expf(17.62f * t / (243.12f + t)); };
+            const float u = x * sat(real - c) / sat(real);
+            return u > 100.0f ? 100.0f : u;
