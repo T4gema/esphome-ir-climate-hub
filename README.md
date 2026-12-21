@@ -15,7 +15,7 @@ off. No cloud, no app, no account, and it works without Home Assistant too.
 
 - **Controls the air conditioner** over IR and follows the original remote, so the state stays in sync.
 - **Learns any other remote from the browser**: TV, soundbar, fan, lights. No YAML, no recompiling.
-- **Measures temperature and humidity** with an SHT41. Optional: VOC (SGP40/41), PM2.5 (IKEA VINDRIKTNING).
+- **Measures temperature and humidity** with an SHT41. Optional: VOC index (SGP40/41).
 - **On-device thermostat and dehumidifier**: target, tolerance, minimum time between changes, sensor watchdog.
   Off by default.
 - **One power cable**, one ESP32, a parametric 3D-printed case that needs no supports.
@@ -47,10 +47,10 @@ This is a young project, built and used by one person. What has been tried and w
 | SHT41, web page, WiFi updates | Working on real hardware |
 | Haier control: on/off, mode, temperature | Working on real hardware at 2.6 m, without the case body: 20 of 20 temperature changes received |
 | Learning and sending a TV remote | Working on real hardware |
-| Printed frame with the boards mounted | Printed and fits; `tuya_holes_cc` then raised by 0.5 mm, not reprinted |
+| Printed frame with the boards mounted | Printed, and the boards fit. The published file has the two Tuya mounting holes 0.5 mm further apart than the printed one; that small change has not been test-printed yet |
 | Case body with IR grilles | Designed, **not printed yet**. An earlier body with small holes blocked the IR |
 | Climate automation | Compiles, **not tried on the air conditioner yet** |
-| MQTT, guest network, SGP4x, VINDRIKTNING | Compile or validate, **not tried on hardware yet** |
+| MQTT, guest network, SGP4x | Configuration validated, **not tried on hardware yet** |
 
 ## Parts
 
@@ -171,4 +171,4 @@ Before posting a log or a file, remove your WiFi name, passwords and keys.
 
 [GPL-3.0](LICENSE).
 
-Not affiliated with Tuya, Haier, IKEA or ESPHome. You modify your hardware at your own risk.
+Not affiliated with Tuya, Haier or ESPHome. You modify your hardware at your own risk.

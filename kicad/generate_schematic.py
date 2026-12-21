@@ -104,7 +104,6 @@ def i2c_conn(ref,val,X,Y,dnp="no"):
 i2c_conn("J1","SHT41 (temp/humidity, 0x44)",238.76,83.82)
 i2c_conn("J2","SGP40/SGP41 (VOC, 0x59)",238.76,109.22,"yes")
 text("J1, J2: 1 = VCC 3.3 V   2 = GND   3 = SCL   4 = SDA\\nPin order differs between breakouts: follow the silkscreen.\\nJ2 is optional. I2C pull-ups are on the breakouts.",205.74,129.54)
-text("GPIO16 is reserved for a VINDRIKTNING (not connected).",205.74,139.7)
 text("Power: a single cable, into the Tuya micro-USB (5 V 2 A).\\nNEVER plug in the ESP32 USB at the same time.",38.1,144.78)
 text("R1 is soldered on the Tuya, between signal and 3.3 V of the receiver: the powered-off CB3S pulls the signal down.\\nCEN to GND keeps the CB3S off: the jumper is on the Tuya. LED_IR = lower side of R12.\\nDo NOT join the 3.3 V of the Tuya and of the ESP32.",38.1,157.48)
 text("ESPHome IR climate hub - wiring diagram",38.1,50.8,2.54)

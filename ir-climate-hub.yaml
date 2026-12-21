@@ -17,7 +17,6 @@ packages:
   - !include packages/climate-automation.yaml # on-device thermostat / dehumidifier, off by default
   - !include packages/ir_remotes.yaml     # "Remotes" tab: learn any IR remote from the browser
   # - !include packages/sgp4x.yaml        # VOC index (SGP40 / SGP41)
-  # - !include packages/vindriktning.yaml # PM2.5 from an IKEA VINDRIKTNING
 
 esp32:
   board: esp32dev

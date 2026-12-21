@@ -6,3 +6,5 @@ __pycache__/
 *-backups/
 *.sc
 *.bak
+*.lck
+_autosave-*
