@@ -7,9 +7,9 @@ Turn a cheap Tuya IRC02 infrared blaster into a **fully local** air conditioner 
 universal remote. An ESP32 takes over the LEDs and the receiver of the Tuya board, whose own WiFi chip is switched
 off. No cloud, no app, no account, and it works without Home Assistant too.
 
-| Case (3D model) | Real hardware on the printed frame |
+| Finished hub | Inside |
 |---|---|
-| ![Case](images/case.png) | ![Assembled frame](images/assembled-frame.jpg) |
+| ![Finished hub](images/hub-closed.jpg) | ![Boards on the printed frame](images/assembled-frame.jpg) |
 
 ## What it does
 
@@ -140,6 +140,10 @@ STL files in [`case/stl/`](case/stl/), STEP in [`case/case.step`](case/case.step
 | `body.stl` | upside down, roof on the plate (about 1.5 h, 52 g of PLA) |
 | `frame.stl` | lying on its back |
 | `usb-insert-*.stl` | wide flange on the plate. Three sizes, you need **one** |
+
+| Body and USB inserts | Right side, towards the air conditioner | From above |
+|---|---|---|
+| ![3D model](images/case.png) | ![Right side](images/hub-right-side.jpg) | ![Top view](images/hub-top.jpg) |
 
 ![Assembly](images/assembly.png)
 
