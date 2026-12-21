@@ -37,10 +37,11 @@ external_components:
 - **`ir_remotes`** adds the "Remotes" tab to the ESPHome web server. It needs an ESP32 with `esp-idf`,
   `web_server`, a `remote_receiver` and a `remote_transmitter`: see [`packages/ir_remotes.yaml`](packages/ir_remotes.yaml).
   It replaces the page at `/`; the original one is in the first tab. Codes are sent at 38 kHz.
-- **`haier_tundra`** is a patched copy of the ESPHome component. With our unit, the stock one could turn the air
-  conditioner on, but changing temperature or mode while it was running did nothing. The stock component always declares the
-  POWER button; this copy declares the button that matches the change, as the original remote does. If your Haier
-  only reacts when it is off, try it. Checked with a YR-HD01 remote on ESPHome 2026.11.3.
+- **`haier_tundra`** is a patched copy of the ESPHome component. Its messages match the ones of the
+  original YR-HD01 remote: the stock component always declares the POWER button, this copy declares the button that
+  matches the change. **Whether this is needed is not confirmed yet.** Changes made while our unit was running were
+  ignored before, but the IR signal was also weak at the time. A side-by-side test is planned; try the stock component
+  first. Based on ESPHome 2026.11.3.
 
 ## Project status
 

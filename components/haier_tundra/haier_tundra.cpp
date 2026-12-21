@@ -9,10 +9,10 @@ namespace esphome::haier_tundra {
 static constexpr uint8_t HAIER_TUNDRA_FRAME_SIZE = 13;
 
 // --- Modified copy of the ESPHome 2026.11.3 component (December 2026) ---
-// Upstream always declares the POWER button. Our unit, when already running, ignores a
-// "POWER, on" message, so temperature, fan and mode never changed. This copy declares the
-// button that matches the change, as the YR-HD01 remote does
-// (temp+ 00, temp- 01, fan 04, power 05, mode 06), and sends the clock like the remote.
+// Upstream always declares the POWER button. This copy declares the button that matches the
+// change, as the YR-HD01 remote does (temp+ 00, temp- 01, fan 04, power 05, mode 06), and
+// sends the clock like the remote. NOT CONFIRMED: changes made while our unit was running
+// were ignored before this, but the IR signal was also weak at the time.
 static constexpr uint32_t REPEAT_MS = 1500;
 
 uint16_t HaierTundra::minute_of_day_() const {
