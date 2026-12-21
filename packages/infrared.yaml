@@ -38,3 +38,29 @@ climate:
     transmitter_id: ir_tx
     receiver_id: ir_rx
     sensor: temperature # from the SHT41
+    # Through the printed case about 9 messages out of 10 arrive, so every command is sent twice.
+    # on_control fires for the web page and the automation, not for the original remote.
+    on_control:
+      - if:
+          condition:
+            lambda: "return !id(ac_repeating);"
+          then:
+            - script.execute: ac_second_send
+
+globals:
+  - id: ac_repeating
+    type: bool
+    initial_value: "false"
+
+script:
+  # Each message carries the full state: receiving it twice changes nothing.
+  # If another command arrives during the delay, only the last one is repeated.
+  - id: ac_second_send
+    mode: restart
+    then:
+      - delay: 500ms
+      - lambda: |-
+          id(ac_repeating) = true;
+          id(ac).make_call().perform();
+          id(ac_repeating) = false;
+          ESP_LOGI("infrared", "Second send to the air conditioner");

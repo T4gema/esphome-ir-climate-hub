@@ -45,10 +45,10 @@ This is a young project, built and used by one person. What has been tried and w
 | Part | Status |
 |---|---|
 | SHT41, web page, WiFi updates | Working on real hardware |
-| Haier control: on/off, mode, temperature | Working on real hardware at 2.6 m, without the case body: 20 of 20 temperature changes received |
+| Haier control: on/off, mode, temperature | Working on real hardware at 2.6 m, case closed: 10 of 10 commands received, each one sent twice (18 of 20 messages arrived) |
 | Learning and sending a TV remote | Working on real hardware |
 | Printed frame with the boards mounted | Printed, and the boards fit. The published file has the two Tuya mounting holes 0.5 mm further apart than the printed one; that small change has not been test-printed yet |
-| Case body with IR grilles | Designed, **not printed yet**. An earlier body with small holes blocked the IR |
+| Case body with IR grilles | Printed in black PLA and working with its right side towards the air conditioner. Aim matters, see step 4 |
 | Climate automation | Compiles, **not tried on the air conditioner yet** |
 | MQTT, guest network, SGP4x | Configuration validated, **not tried on hardware yet** |
 
@@ -146,7 +146,9 @@ STL files in [`case/stl/`](case/stl/), STEP in [`case/case.step`](case/case.step
 1. Put the M2 nuts under the Tuya shelf and screw down the Tuya board: LEDs up, USB to the rear.
 2. Stand the ESP32 against its two posts, pins to the rear, and hold it with a cable tie.
 3. Tie the SHT41 behind the front slots, away from the ESP32.
-4. Bend the IR LEDs slightly towards the air conditioner. Aim matters: with the LEDs flat, many commands were lost.
+4. Point the **right side** of the case (seen from the front, USB at the rear) towards the air conditioner: one LED faces
+   it directly, and the receiver is close. Bend that LED towards the unit, so that it looks through a gap in the grille
+   and does not touch the plastic. With other LED angles, almost no command got through.
 5. Slide two nuts into the columns of the body and close it with two screws from below.
 
 **USB insert:** pick the smallest one your plug passes through without force, and push it in from the outside.
