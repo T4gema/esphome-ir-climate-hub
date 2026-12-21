@@ -150,10 +150,9 @@ STL files in [`case/stl/`](case/stl/), STEP in [`case/case.step`](case/case.step
 1. Put the M2 nuts under the Tuya shelf and screw down the Tuya board: LEDs up, USB to the rear.
 2. Stand the ESP32 against its two posts, pins to the rear, and hold it with a cable tie.
 3. Tie the SHT41 behind the front slots, away from the ESP32.
-4. Point the **right side** of the case (seen from the front, USB at the rear) towards the air conditioner: one LED faces
-   it directly, and the receiver is close. Bend that LED towards the unit, so that it looks through a gap in the grille
-   and does not touch the plastic. Then bend the two LEDs next to it the same way. With one LED aimed, 18 of 20 messages
-   arrived; with three, 10 of 10. With other angles, almost none got through.
+4. Point the **right side** of the case (seen from the front, USB at the rear) towards the air conditioner. You may need to
+   **gently bend the IR LEDs towards the device you want to control**, so that they look through the gaps in the grille.
+   With one LED aimed, 18 of 20 messages arrived; with three, 10 of 10.
 5. Slide two nuts into the columns of the body and close it with two screws from below.
 
 **USB insert:** pick the smallest one your plug passes through without force, and push it in from the outside.
