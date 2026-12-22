@@ -48,7 +48,7 @@ This is a young project, built and used by one person. What has been tried and w
 | Part | Status |
 |---|---|
 | SHT41, web page, WiFi updates | Working on real hardware |
-| Haier control: on/off, mode, temperature | Working on real hardware at 2.6 m, case closed: 10 of 10 single messages received with three LEDs aimed at the unit |
+| Haier control: on/off, mode, temperature, fan speed, swing | Working on real hardware at 2.6 m, case closed: 10 of 10 single messages received with three LEDs aimed at the unit |
 | Learning and sending a TV remote | Working on real hardware |
 | Printed frame with the boards mounted | Printed, and the boards fit. The published file has the two Tuya mounting holes 0.5 mm further apart than the printed one; that small change has not been test-printed yet |
 | Case body with IR grilles | Printed in black PLA and working with its right side towards the air conditioner. Aim matters, see step 4 |
@@ -128,7 +128,8 @@ it uses the same key as the updates, `ota_key`.
 
 **Another air conditioner?** Press a few buttons on your remote and read the ESPHome log, which names the protocols it
 recognises. Then replace `haier_tundra` in [`packages/infrared.yaml`](packages/infrared.yaml) with the matching
-[ESPHome IR climate platform](https://esphome.io/components/climate/climate_ir/). Do not learn an air conditioner in
+[ESPHome IR climate platform](https://esphome.io/components/climate/climate_ir/). If yours has no fan or swing control,
+remove the matching menu from the same file. Do not learn an air conditioner in
 the Remotes tab: each of its buttons sends all the settings at once.
 
 **Temperature reads high?** The ESP32 warms the case. After an hour with the case closed, compare it with a

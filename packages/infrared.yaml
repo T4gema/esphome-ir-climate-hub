@@ -68,3 +68,47 @@ script:
           id(ac).make_call().perform();
           id(ac_repeating) = false;
           ESP_LOGI("infrared", "Second send to the air conditioner");
+
+# The ESPHome page has no fan and swing controls for a climate: these two menus add them, and
+# follow the original remote too. Published only when the value changes. The order of the options matters.
+select:
+  - platform: template
+    id: ac_fan
+    name: Fan speed
+    icon: mdi:fan
+    options: [Auto, Low, Medium, High]
+    update_interval: 1s
+    lambda: |-
+      const auto v = id(ac).fan_mode.value_or(climate::CLIMATE_FAN_AUTO);
+      const size_t i = v == climate::CLIMATE_FAN_LOW ? 1 : v == climate::CLIMATE_FAN_MEDIUM ? 2 : v == climate::CLIMATE_FAN_HIGH ? 3 : 0;
+      if (id(ac_fan).active_index() == i) return {};
+      return id(ac_fan).at(i);
+    set_action:
+      - lambda: |-
+          const auto i = id(ac_fan).index_of(x).value_or(0);
+          auto c = id(ac).make_call();
+          c.set_fan_mode(i == 1 ? climate::CLIMATE_FAN_LOW : i == 2 ? climate::CLIMATE_FAN_MEDIUM : i == 3 ? climate::CLIMATE_FAN_HIGH : climate::CLIMATE_FAN_AUTO);
+          c.perform();
+    web_server:
+      sorting_group_id: group_ac
+      sorting_weight: 2
+  - platform: template
+    id: ac_swing
+    name: Swing
+    icon: mdi:arrow-oscillating
+    options: [Fixed, Vertical, Horizontal, Vertical and horizontal]
+    update_interval: 1s
+    lambda: |-
+      const auto s = id(ac).swing_mode;
+      const size_t i = s == climate::CLIMATE_SWING_VERTICAL ? 1 : s == climate::CLIMATE_SWING_HORIZONTAL ? 2 : s == climate::CLIMATE_SWING_BOTH ? 3 : 0;
+      if (id(ac_swing).active_index() == i) return {};
+      return id(ac_swing).at(i);
+    set_action:
+      - lambda: |-
+          const auto i = id(ac_swing).index_of(x).value_or(0);
+          auto c = id(ac).make_call();
+          c.set_swing_mode(i == 1 ? climate::CLIMATE_SWING_VERTICAL : i == 2 ? climate::CLIMATE_SWING_HORIZONTAL : i == 3 ? climate::CLIMATE_SWING_BOTH : climate::CLIMATE_SWING_OFF);
+          c.perform();
+    web_server:
+      sorting_group_id: group_ac
+      sorting_weight: 3

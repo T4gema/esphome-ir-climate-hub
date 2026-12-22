@@ -152,6 +152,11 @@ interval:
 
           const float t = id(temperature).state, u = id(humidity).state;
           const bool sensor_ok = id(sht_last_reading) != 0 && millis() - id(sht_last_reading) < 300000UL;
+          // After a restart the first reading takes a few seconds: not a fault, leave the unit as it is
+          if (enabled && !sensor_ok && id(sht_last_reading) == 0 && millis() < 300000UL) {
+            status("Just started: waiting for the first reading");
+            return;
+          }
           if (enabled && (!sensor_ok || isnan(t) || isnan(u))) {
             if (ours) command(OFF, 0);
             status("Sensor unavailable: stopped");
