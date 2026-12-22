@@ -5,3 +5,20 @@ web_server:
     type: digest
     username: !secret web_username
     password: !secret web_password
+  # Sections of the page, top to bottom. The Remotes page makes them open and close with a tap.
+  sorting_groups:
+    - id: group_ac
+      name: Air conditioner
+      sorting_weight: 1
+    - id: group_room
+      name: Room
+      sorting_weight: 2
+    - id: group_automation
+      name: Automation
+      sorting_weight: 3
+    - id: group_sensors
+      name: Sensor setup
+      sorting_weight: 4
+    - id: group_diagnostics
+      name: Diagnostics
+      sorting_weight: 5

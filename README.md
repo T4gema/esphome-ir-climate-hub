@@ -16,13 +16,16 @@ off. No cloud, no app, no account, and it works without Home Assistant too.
 - **Controls the air conditioner** over IR and follows the original remote, so the state stays in sync.
 - **Learns any other remote from the browser**: TV, soundbar, fan, lights. No YAML, no recompiling.
 - **Measures temperature and humidity** with an SHT41. Optional: VOC index (SGP40/41).
-- **On-device thermostat and dehumidifier**: target, tolerance, minimum time between changes, sensor watchdog.
+- **On-device thermostat and dehumidifier**, together or separately, with a line that says what it is doing and why.
   Off by default.
+- **Tells you how the room feels**: ideal ranges for the season, dew point, next sunrise and sunset.
 - **One power cable**, one ESP32, a parametric 3D-printed case that needs no supports.
 
-![Remotes page](images/web-remotes.png)
+| Dashboard | Remotes tab |
+|---|---|
+| ![Dashboard](images/web-dashboard.png) | ![Remotes page](images/web-remotes.png) |
 
-*The Remotes tab, with example devices.*
+*Both with example data.*
 
 ## Just want the Remotes page?
 
@@ -36,7 +39,7 @@ external_components:
 
 It adds the "Remotes" tab to the ESPHome web server. It needs an ESP32 with `esp-idf`, `web_server`, a `remote_receiver`
 and a `remote_transmitter`: see [`packages/ir_remotes.yaml`](packages/ir_remotes.yaml). It replaces the page at `/`; the
-original one is in the first tab. Codes are sent at 38 kHz.
+original one is in the first tab, in one column with sections that open and close with a tap. Codes are sent at 38 kHz.
 
 ## Project status
 
@@ -49,7 +52,7 @@ This is a young project, built and used by one person. What has been tried and w
 | Learning and sending a TV remote | Working on real hardware |
 | Printed frame with the boards mounted | Printed, and the boards fit. The published file has the two Tuya mounting holes 0.5 mm further apart than the printed one; that small change has not been test-printed yet |
 | Case body with IR grilles | Printed in black PLA and working with its right side towards the air conditioner. Aim matters, see step 4 |
-| Climate automation | Compiles, **not tried on the air conditioner yet** |
+| Climate automation | Heating, drying and switching off tried on the real air conditioner. **Cooling only simulated so far**, and no long-term use yet |
 | MQTT, guest network, SGP4x | Configuration validated, **not tried on hardware yet** |
 
 ## Parts
@@ -130,6 +133,34 @@ the Remotes tab: each of its buttons sends all the settings at once.
 
 **Temperature reads high?** The ESP32 warms the case. After an hour with the case closed, compare it with a
 thermometer and set "Temperature correction" on the web page. Humidity is adjusted to match.
+
+### Climate automation
+
+| Setting | What it does |
+|---|---|
+| Temperature automation | Heat: starts below target − tolerance. Cool: starts above target + tolerance. Both stop at the target |
+| Humidity automation | dries above the maximum, down to 5 points below it |
+| Minimum pause | shortest time between two changes, to spare the compressor |
+
+With both on, temperature comes first. Drying cools the room, so it never runs below target − tolerance. If the sensor stops
+answering, the automation switches off what it had turned on. Turning the two switches off stops the automation, **not** the
+air conditioner.
+
+> [!NOTE]
+> IR is one-way: if an "off" message is lost, the page shows OFF while the unit keeps running. Check the aim (step 4 below)
+> before leaving it unattended.
+
+The decisions are in [`packages/climate_automation.h`](packages/climate_automation.h), tested on a PC by the programs in
+[`tests/`](tests/).
+
+### Ideal ranges, sunrise and sunset
+
+Set `timezone` and, below the equator, `southern_hemisphere` in [`ir-climate-hub.yaml`](ir-climate-hub.yaml), and your nearest
+city in `secrets.yaml`. The ranges are general advice, not medical advice: sources and numbers are in
+[`packages/comfort.h`](packages/comfort.h).
+
+**Updating from an earlier version?** Add `latitude` and `longitude` to `secrets.yaml`, and `timezone` and
+`southern_hemisphere` to the substitutions. The automation settings have new names, so set them again.
 
 ## 3D-printed case
 

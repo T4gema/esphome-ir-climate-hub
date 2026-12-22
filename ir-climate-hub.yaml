@@ -4,6 +4,8 @@ substitutions:
   node_name: ir-climate-hub
   friendly_name: IR Climate Hub
   room: living-room # only used in the MQTT topics
+  timezone: Europe/London # yours, from https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
+  southern_hemisphere: "false" # "true" swaps the seasons of the ideal ranges
 
 packages:
   - !include packages/base.yaml
@@ -11,9 +13,10 @@ packages:
   - !include packages/wifi.yaml           # main network
   # - !include packages/wifi-guest.yaml   # isolated guest network (use together with mqtt.yaml)
   # - !include packages/mqtt.yaml         # publish to an MQTT broker over TLS
-  - !include packages/web_server.yaml
+  - !include packages/web_server.yaml     # needed by the modules below
   - !include packages/sht41.yaml          # temperature and humidity
   - !include packages/infrared.yaml       # Tuya LEDs and receiver, Haier air conditioner
+  - !include packages/comfort.yaml        # ideal ranges by season, dew point, sunrise and sunset
   - !include packages/climate-automation.yaml # on-device thermostat / dehumidifier, off by default
   - !include packages/ir_remotes.yaml     # "Remotes" tab: learn any IR remote from the browser
   # - !include packages/sgp4x.yaml        # VOC index (SGP40 / SGP41)
@@ -41,9 +44,15 @@ i2c:
 sensor:
   - platform: wifi_signal
     name: WiFi signal
+    web_server:
+      sorting_group_id: group_diagnostics
+      sorting_weight: 1
     update_interval: 60s
 
   - platform: uptime
     id: uptime_s
     name: Uptime
+    web_server:
+      sorting_group_id: group_diagnostics
+      sorting_weight: 2
     update_interval: 60s

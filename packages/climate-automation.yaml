@@ -1,9 +1,14 @@
 # Climate automation running entirely on the ESP32: no internet or Home Assistant needed.
-# Needs sht41.yaml and infrared.yaml. Everything is set from the web page. Off by default.
-#   Heat: on below (target - tolerance), off above (target + tolerance)
-#   Cool: the opposite
-#   Dry:  on above the maximum humidity, off 5 points below it
-# Turns the unit on only when it is off, and off only when it is in the selected mode.
+# Needs sht41.yaml, infrared.yaml and web_server.yaml. Off by default. Decisions are in climate_automation.h.
+#   Temperature, Heat: on below (target - tolerance), off at the target
+#   Temperature, Cool: on above (target + tolerance), off at the target
+#   Humidity:          dries above the maximum, down to 5 points below it
+# With both enabled temperature comes first. It never dries below (target - tolerance).
+# Turning the two switches off stops the automation, not the air conditioner.
+esphome:
+  includes:
+    - packages/climate_automation.h
+
 globals:
   - id: ac_last_change
     type: uint32_t
@@ -11,32 +16,50 @@ globals:
   - id: sht_last_reading
     type: uint32_t
     initial_value: "0"
-  - id: ac_on_by_auto
-    type: bool
-    restore_value: true # after a power cut it still knows who turned the unit on
-    initial_value: "false"
+  - id: ac_auto_mode # mode started by the automation, 0 = none; survives a power cut
+    type: int
+    restore_value: true
+    initial_value: "0"
 
 switch:
   - platform: template
-    id: auto_enabled
-    name: Climate automation
+    id: auto_temp_enabled
+    name: Temperature automation
+    web_server:
+      sorting_group_id: group_automation
+      sorting_weight: 2
     icon: mdi:thermostat-auto
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+  - platform: template
+    id: auto_humidity_enabled
+    name: Humidity automation
+    web_server:
+      sorting_group_id: group_automation
+      sorting_weight: 6
+    icon: mdi:water-percent
     optimistic: true
     restore_mode: RESTORE_DEFAULT_OFF
 
 select:
   - platform: template
     id: auto_mode
-    name: Automation mode
+    name: "Temperature automation: mode"
+    web_server:
+      sorting_group_id: group_automation
+      sorting_weight: 3
     optimistic: true
     restore_value: true
     initial_option: Heat
-    options: [Heat, Cool, Dry]
+    options: [Heat, Cool]
 
 number:
   - platform: template
     id: auto_temp
-    name: Automation target temperature
+    name: "Temperature automation: target"
+    web_server:
+      sorting_group_id: group_automation
+      sorting_weight: 4
     unit_of_measurement: °C
     optimistic: true
     restore_value: true
@@ -46,7 +69,10 @@ number:
     step: 0.5
   - platform: template
     id: auto_tolerance
-    name: Automation tolerance
+    name: "Temperature automation: tolerance"
+    web_server:
+      sorting_group_id: group_automation
+      sorting_weight: 5
     unit_of_measurement: °C
     optimistic: true
     restore_value: true
@@ -56,7 +82,10 @@ number:
     step: 0.5
   - platform: template
     id: auto_humidity
-    name: Automation maximum humidity
+    name: "Humidity automation: maximum"
+    web_server:
+      sorting_group_id: group_automation
+      sorting_weight: 7
     unit_of_measurement: "%"
     optimistic: true
     restore_value: true
@@ -66,7 +95,10 @@ number:
     step: 1
   - platform: template
     id: auto_min_time
-    name: Automation minimum time between changes
+    name: "Automation: minimum pause"
+    web_server:
+      sorting_group_id: group_automation
+      sorting_weight: 8
     unit_of_measurement: min
     optimistic: true
     restore_value: true
@@ -78,7 +110,10 @@ number:
 text_sensor:
   - platform: template
     id: auto_status
-    name: Automation status
+    name: "Automation: status"
+    web_server:
+      sorting_group_id: group_automation
+      sorting_weight: 1
 
 sensor:
   # Records when a valid reading arrives, to notice a stuck SHT41
@@ -90,57 +125,42 @@ sensor:
       - lambda: "if (!isnan(x)) id(sht_last_reading) = millis();"
 
 interval:
-  - interval: 30s
+  - interval: 10s
     then:
       - lambda: |-
-          auto status = [&](const char *t) { if (id(auto_status).state != t) id(auto_status).publish_state(t); };
-          auto command = [&](climate::ClimateMode m, float t) {
+          using namespace automation_logic;
+          auto status = [&](const std::string &t) { if (id(auto_status).state != t) id(auto_status).publish_state(t); };
+          auto command = [&](Mode m, float t) {
             auto c = id(ac).make_call();
-            c.set_mode(m);
-            if (m != climate::CLIMATE_MODE_OFF) c.set_target_temperature(t);
+            c.set_mode(m == HEAT ? climate::CLIMATE_MODE_HEAT : m == COOL ? climate::CLIMATE_MODE_COOL
+                       : m == DRY ? climate::CLIMATE_MODE_DRY : climate::CLIMATE_MODE_OFF);
+            if (m != OFF) c.set_target_temperature(t);
             c.perform();
-            id(ac_last_change) = millis();
-            id(ac_on_by_auto) = m != climate::CLIMATE_MODE_OFF;
+            id(ac_auto_mode) = (int) m;
           };
-          // Manual changes (remote or web page) restart the minimum time too
-          static int prev_mode = -1;
-          const int mode_now = (int) id(ac).mode;
-          if (prev_mode != -1 && mode_now != prev_mode) id(ac_last_change) = millis();
-          prev_mode = mode_now;
+          const auto raw = id(ac).mode;
+          Mode now = raw == climate::CLIMATE_MODE_OFF ? OFF : raw == climate::CLIMATE_MODE_HEAT ? HEAT
+                     : raw == climate::CLIMATE_MODE_COOL ? COOL : raw == climate::CLIMATE_MODE_DRY ? DRY : OTHER;
+          // Any change, manual ones included (remote or web page), restarts the minimum pause
+          static int prev = -1;
+          if (prev != -1 && (int) now != prev) id(ac_last_change) = millis();
+          prev = (int) now;
 
-          const bool is_on = id(ac).mode != climate::CLIMATE_MODE_OFF;
-          if (!is_on) id(ac_on_by_auto) = false;
-          if (!id(auto_enabled).state) { id(ac_on_by_auto) = false; status("Disabled"); return; }
+          const bool enabled = id(auto_temp_enabled).state || id(auto_humidity_enabled).state;
+          if (!enabled || (int) now != id(ac_auto_mode)) id(ac_auto_mode) = 0;
+          const bool ours = now != OFF && id(ac_auto_mode) == (int) now;
 
           const float t = id(temperature).state, u = id(humidity).state;
           const bool sensor_ok = id(sht_last_reading) != 0 && millis() - id(sht_last_reading) < 300000UL;
-          if (!sensor_ok || isnan(t) || isnan(u)) {
-            if (id(ac_on_by_auto)) command(climate::CLIMATE_MODE_OFF, 0);
+          if (enabled && (!sensor_ok || isnan(t) || isnan(u))) {
+            if (ours) command(OFF, 0);
             status("Sensor unavailable: stopped");
             return;
           }
 
-          const std::string mode = id(auto_mode).current_option().str();
-          const float target = id(auto_temp).state, tolerance = id(auto_tolerance).state;
-          climate::ClimateMode m;
-          bool turn_on, turn_off;
-          float setpoint;
-          if (mode == "Heat") {
-            m = climate::CLIMATE_MODE_HEAT;
-            turn_on = t < target - tolerance; turn_off = t > target + tolerance; setpoint = target + 1;
-          } else if (mode == "Cool") {
-            m = climate::CLIMATE_MODE_COOL;
-            turn_on = t > target + tolerance; turn_off = t < target - tolerance; setpoint = target - 1;
-          } else {
-            m = climate::CLIMATE_MODE_DRY;
-            turn_on = u > id(auto_humidity).state; turn_off = u < id(auto_humidity).state - 5; setpoint = target;
-          }
-
-          const uint32_t min_time = (uint32_t) id(auto_min_time).state * 60000UL;
-          const bool waiting = id(ac_last_change) != 0 && millis() - id(ac_last_change) < min_time;
-          const bool needed = (!is_on && turn_on) || (is_on && id(ac).mode == m && turn_off);
-          if (needed && waiting) { status("Waiting for the minimum time"); return; }
-          if (!is_on && turn_on) { command(m, setpoint); status("Unit turned on"); return; }
-          if (is_on && id(ac).mode == m && turn_off) { command(climate::CLIMATE_MODE_OFF, 0); status("Unit turned off"); return; }
-          if (is_on && id(ac).mode != m) { status("Unit in another mode: not touching it"); return; }
-          status(is_on ? "Active: unit on" : "Active: unit off");
+          const uint32_t pause = (uint32_t) id(auto_min_time).state * 60000UL, elapsed = millis() - id(ac_last_change);
+          const int wait = id(ac_last_change) != 0 && elapsed < pause ? (int) ((pause - elapsed + 59999UL) / 60000UL) : 0;
+          const auto s = decide({id(auto_temp_enabled).state, id(auto_humidity_enabled).state, id(auto_mode).current_option().str() == "Cool",
+                                 t, u, id(auto_temp).state, id(auto_tolerance).state, id(auto_humidity).state, now, ours, wait});
+          if (s.send) command(s.mode, s.setpoint);
+          status(s.status);

@@ -1,0 +1,90 @@
+# Ideal ranges for the season, a plain verdict, dew point, sunrise and sunset.
+# Needs sht41.yaml and web_server.yaml, and the internet for the time: without it these rows just wait.
+# Ranges and sources are in comfort.h. Set timezone and southern_hemisphere in ir-climate-hub.yaml.
+esphome:
+  includes:
+    - packages/comfort.h
+
+time:
+  - platform: sntp
+    id: clock_time
+    timezone: ${timezone}
+
+sun:
+  id: sun_position
+  latitude: !secret latitude
+  longitude: !secret longitude
+
+sensor:
+  # Surfaces colder than this (windows, outer walls) get wet: that is where mould starts
+  - platform: template
+    id: dew_point
+    name: Dew point
+    icon: mdi:water-thermometer
+    unit_of_measurement: °C
+    accuracy_decimals: 1
+    update_interval: 30s
+    lambda: |-
+      const float t = id(temperature).state, u = id(humidity).state;
+      if (isnan(t) || isnan(u) || u <= 0) return NAN;
+      return comfort::dew_point(t, u);
+    web_server:
+      sorting_group_id: group_room
+      sorting_weight: 6
+
+text_sensor:
+  - platform: template
+    id: comfort_verdict
+    name: How it feels now
+    icon: mdi:sofa
+    update_interval: 30s
+    lambda: |-
+      const auto o = id(clock_time).now();
+      const float t = id(temperature).state, u = id(humidity).state;
+      if (!o.is_valid() || isnan(t) || isnan(u)) return {"Waiting for time and readings"};
+      return comfort::verdict(t, u, o.month, o.hour, ${southern_hemisphere});
+    web_server:
+      sorting_group_id: group_room
+      sorting_weight: 3
+  - platform: template
+    id: comfort_day
+    name: Ideal by day
+    icon: mdi:weather-sunny
+    update_interval: 60s
+    lambda: |-
+      const auto o = id(clock_time).now();
+      if (!o.is_valid()) return {"Waiting for the time"};
+      const auto i = comfort::ideal(o.month, ${southern_hemisphere});
+      return comfort::range(i.day_min, i.day_max, "°") + ", humidity " + comfort::range(i.hum_min, i.hum_max, "%") + " (" + i.season + ")";
+    web_server:
+      sorting_group_id: group_room
+      sorting_weight: 4
+  - platform: template
+    id: comfort_night
+    name: Ideal for sleeping
+    icon: mdi:weather-night
+    update_interval: 60s
+    lambda: |-
+      const auto o = id(clock_time).now();
+      if (!o.is_valid()) return {"Waiting for the time"};
+      const auto i = comfort::ideal(o.month, ${southern_hemisphere});
+      return comfort::range(i.night_min, i.night_max, "°") + ", humidity " + comfort::range(i.hum_min, i.hum_max, "%");
+    web_server:
+      sorting_group_id: group_room
+      sorting_weight: 5
+  - platform: sun
+    name: Next sunrise
+    icon: mdi:weather-sunset-up
+    type: sunrise
+    format: "%H:%M"
+    web_server:
+      sorting_group_id: group_room
+      sorting_weight: 7
+  - platform: sun
+    name: Next sunset
+    icon: mdi:weather-sunset-down
+    type: sunset
+    format: "%H:%M"
+    web_server:
+      sorting_group_id: group_room
+      sorting_weight: 8

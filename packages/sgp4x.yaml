@@ -1,10 +1,13 @@
 # SGP40 or SGP41: VOC index (1-500, 100 = recent average of the room).
-# Needs sht41.yaml for the compensation. Learns its baseline in about 12 hours.
+# Needs web_server.yaml, and sht41.yaml for the compensation. Learns its baseline in about 12 hours.
 sensor:
   - platform: sgp4x
     voc_index:
       id: voc_index
       name: VOC index
+      web_server:
+        sorting_group_id: group_room
+        sorting_weight: 9
     # SGP41 only (the SGP40 does not measure NOx):
     # nox_index:
     #   name: NOx index
@@ -15,6 +18,9 @@ sensor:
 text_sensor:
   - platform: template
     name: VOC air quality
+    web_server:
+      sorting_group_id: group_room
+      sorting_weight: 10
     update_interval: 30s
     lambda: |-
       float v = id(voc_index).state;

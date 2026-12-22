@@ -5,6 +5,9 @@ number:
   - platform: template
     id: temp_correction
     name: Temperature correction
+    web_server:
+      sorting_group_id: group_sensors
+      sorting_weight: 1
     icon: mdi:thermometer-check
     entity_category: config
     unit_of_measurement: °C
@@ -21,6 +24,9 @@ sensor:
     temperature:
       id: temperature
       name: Temperature
+      web_server:
+        sorting_group_id: group_room
+        sorting_weight: 1
       accuracy_decimals: 1
       filters:
         - lambda: |-
@@ -29,6 +35,9 @@ sensor:
     humidity:
       id: humidity
       name: Humidity
+      web_server:
+        sorting_group_id: group_room
+        sorting_weight: 2
       accuracy_decimals: 0
       filters:
         # Same water vapour, different temperature: the relative humidity changes
