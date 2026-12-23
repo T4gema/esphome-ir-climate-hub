@@ -1,0 +1,117 @@
+# Two timers, also usable together. Needs infrared.yaml and climate-automation.yaml.
+# Off: switches off the two automations first, as they could turn the unit back on, then the unit.
+#   If you switch everything off by hand before that, it cancels itself.
+# On: enables the chosen automations, which then decide whether the unit is needed. Only the menu cancels it.
+# After a power cut they go on from where they were.
+esphome:
+  includes:
+    - packages/climate_timers.h
+
+globals:
+  - id: off_timer_minutes
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: off_timer_end
+    type: uint32_t
+    initial_value: "0"
+  - id: on_timer_minutes
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: on_timer_end
+    type: uint32_t
+    initial_value: "0"
+
+select:
+  - platform: template
+    id: off_timer
+    name: Off timer # the texts behind the "?" are in page.html (HELP)
+    icon: mdi:timer-off-outline
+    optimistic: true
+    restore_value: true
+    initial_option: None
+    options: [None, 30 minutes, 1 hour, 1 hour and a half, 2 hours, 3 hours, 4 hours, 6 hours, 8 hours]
+    set_action:
+      - lambda: |-
+          id(off_timer_minutes) = climate_timers::OFF_MINUTES[id(off_timer).index_of(x).value_or(0)];
+          id(off_timer_end) = 0;
+    web_server:
+      sorting_group_id: group_ac
+      sorting_weight: 4
+  - platform: template
+    id: on_timer
+    name: On timer
+    icon: mdi:timer-play-outline
+    optimistic: true
+    restore_value: true
+    initial_option: None
+    options: [None, 30 minutes, 1 hour, 2 hours, 3 hours, 4 hours, 5 hours, 6 hours, 7 hours, 8 hours, 10 hours, 12 hours]
+    set_action:
+      - lambda: |-
+          id(on_timer_minutes) = climate_timers::ON_MINUTES[id(on_timer).index_of(x).value_or(0)];
+          id(on_timer_end) = 0;
+    web_server:
+      sorting_group_id: group_ac
+      sorting_weight: 6
+  - platform: template
+    id: on_timer_which
+    name: "On timer: automations"
+    icon: mdi:thermostat-auto
+    optimistic: true
+    restore_value: true
+    initial_option: Temperature and humidity
+    options: [Temperature and humidity, Temperature only, Humidity only]
+    web_server:
+      sorting_group_id: group_ac
+      sorting_weight: 7
+
+text_sensor:
+  - platform: template
+    id: off_timer_status
+    name: "Off timer: status"
+    icon: mdi:timer-sand
+    web_server:
+      sorting_group_id: group_ac
+      sorting_weight: 5
+  - platform: template
+    id: on_timer_status
+    name: "On timer: status"
+    icon: mdi:timer-sand
+    web_server:
+      sorting_group_id: group_ac
+      sorting_weight: 8
+
+interval:
+  - interval: 2s
+    then:
+      - lambda: |-
+          static bool was_on = false;
+          const bool on = id(ac).mode != climate::CLIMATE_MODE_OFF || id(auto_temp_enabled).state || id(auto_humidity_enabled).state;
+          const auto result = climate_timers::step(id(off_timer_minutes), id(off_timer_end), was_on, millis(), on);
+          if (result == climate_timers::EXPIRED) {
+            ESP_LOGI("timer", "Expired: switching off the automations and the unit");
+            id(auto_temp_enabled).turn_off();
+            id(auto_humidity_enabled).turn_off();
+            if (id(ac).mode != climate::CLIMATE_MODE_OFF) {
+              auto c = id(ac).make_call();
+              c.set_mode(climate::CLIMATE_MODE_OFF);
+              c.perform();
+            }
+            was_on = false;
+          }
+          if (id(off_timer_minutes) == 0 && id(off_timer).active_index().value_or(0) != 0)
+            id(off_timer).make_call().set_index(0).perform();
+          const auto t = climate_timers::text("Everything off", id(off_timer_minutes));
+          if (id(off_timer_status).state != t) id(off_timer_status).publish_state(t);
+          static bool unused = false;
+          if (climate_timers::step(id(on_timer_minutes), id(on_timer_end), unused, millis(), false) == climate_timers::EXPIRED) {
+            const auto which = id(on_timer_which).active_index().value_or(0);
+            ESP_LOGI("timer", "Expired: enabling the automation");
+            if (which != 2) id(auto_temp_enabled).turn_on();
+            if (which != 1) id(auto_humidity_enabled).turn_on();
+          }
+          if (id(on_timer_minutes) == 0 && id(on_timer).active_index().value_or(0) != 0)
+            id(on_timer).make_call().set_index(0).perform();
+          const auto ta = climate_timers::text("Automation on", id(on_timer_minutes));
+          if (id(on_timer_status).state != ta) id(on_timer_status).publish_state(ta);

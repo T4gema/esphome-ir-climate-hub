@@ -12,9 +12,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Test the automation and comfort logic
+      - name: Test the automation, timer and comfort logic
         run: |
-          for t in climate_automation comfort; do
+          for t in climate_automation climate_timers comfort; do
             g++ -std=c++20 -O2 -Wall -Wextra -o "/tmp/$t" "tests/${t}_test.cpp"
             "/tmp/$t"
           done

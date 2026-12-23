@@ -105,6 +105,11 @@ progress{width:100%;accent-color:var(--acc)}
     <button data-close>Close</button>
     <button class="danger" id="kDelete">Delete button</button></div>
 </dialog>
+<dialog id="dHelp">
+  <h2 id="hTitle"></h2>
+  <p id="hText"></p>
+  <div class="actions"><button data-close>Got it</button></div>
+</dialog>
 <div id="toast" role="status" hidden></div>
 
 <script>
@@ -367,6 +372,26 @@ const SECTIONS_CSS=`.flex-grid-half{grid-template-columns:minmax(0,1fr)!importan
 .tab-header.closed{border-radius:12px}
 .tab-header.closed+.tab-container{display:none!important}
 .tab-header:focus-visible{outline:3px solid #0b8a78;outline-offset:2px}`;
+const CSS_HELP=`.help{width:22px;height:22px;margin-left:8px;padding:0;border:1px solid #0b8a78;border-radius:50%;background:none;color:#0b8a78;font:700 13px/1 system-ui,sans-serif;vertical-align:middle;cursor:help;position:relative}
+.help::after{content:"";position:absolute;inset:-11px}
+.help:hover{background:#0b8a78;color:#fff}
+.help:focus-visible{outline:3px solid #0b8a78;outline-offset:2px}`;
+// Texts behind the "?" next to a name: hover it with the mouse, or tap it.
+const HELP={
+ 'Off timer':"When it expires it switches off the air conditioner and both automations, which could otherwise turn it back on. If you switch everything off by hand before that, it cancels itself. To cancel it choose None.",
+ 'On timer':"When it expires it enables the automation, not the air conditioner itself: the automation turns it on if the room needs it. You can use it together with the off timer. To cancel it choose None.",
+ 'On timer: automations':"Which automations the on timer enables: temperature, humidity or both."};
+function addHelp(row){
+  const c=row.children[1];if(!c)return;
+  let b=c.querySelector('.help');
+  const name=[...c.childNodes].filter(n=>n!==b).map(n=>n.nodeType===8?'':n.textContent).join('').trim(),text=HELP[name];
+  if(!text){if(b)b.remove();return}
+  if(!b){
+    b=c.ownerDocument.createElement('button');b.type='button';b.className='help';b.textContent='?';c.append(b);
+    b.onclick=e=>{e.stopPropagation();$('hTitle').textContent=b.dataset.name;$('hText').textContent=b.title;$('dHelp').showModal()};
+  }
+  if(b.dataset.name!==name){b.dataset.name=name;b.title=text;b.setAttribute('aria-label','Help: '+name)}
+}
 const CLOSED=['Diagnostic','Diagnostics','Debug Log']; // closed until opened; the browser remembers
 let sections={};try{sections=JSON.parse(localStorage.getItem('sections'))||{}}catch(e){}
 function setupSection(h){
@@ -386,10 +411,11 @@ function adaptPanel(n,w){
   for(const e of n.querySelectorAll('*')){
     const r=e.shadowRoot;if(!r)continue;
     if(!styled.has(r)&&r.querySelector('.entity-row,.tab-header,.flex-grid-half')){
-      const c=new w.CSSStyleSheet();c.replaceSync(SECTIONS_CSS+PHONE_CSS);
+      const c=new w.CSSStyleSheet();c.replaceSync(SECTIONS_CSS+PHONE_CSS+CSS_HELP);
       r.adoptedStyleSheets=[...r.adoptedStyleSheets,c];styled.add(r);
     }
     r.querySelectorAll('.tab-header').forEach(setupSection);
+    r.querySelectorAll('.entity-row').forEach(addHelp);
     adaptPanel(r,w);
   }
 }

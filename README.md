@@ -18,6 +18,7 @@ off. No cloud, no app, no account, and it works without Home Assistant too.
   like a real remote, and with several devices each one opens and closes.
 - **Measures temperature and humidity** with an SHT41. Optional: VOC index (SGP40/41).
 - **On-device thermostat and dehumidifier**, together or separately, with a line that says what it is doing and why.
+- **Off timer and on timer**, for example off in 1 hour and warm again in the morning.
   Off by default.
 - **Tells you how the room feels**: ideal ranges for the season, dew point, next sunrise and sunset.
 - **One power cable**, one ESP32, a parametric 3D-printed case that needs no supports.
@@ -54,6 +55,7 @@ This is a young project, built and used by one person. What has been tried and w
 | Printed frame with the boards mounted | Printed, and the boards fit. The published file has the two Tuya mounting holes 0.5 mm further apart than the printed one; that small change has not been test-printed yet |
 | Case body with IR grilles | Printed in black PLA and working with its right side towards the air conditioner. Aim matters, see step 4 |
 | Climate automation | Heating, holding the target, drying and switching off tried on a real air conditioner for a day. **Cooling only simulated so far** |
+| Timers | Off and on timer tried on a real air conditioner |
 | MQTT, guest network, SGP4x | Configuration validated, **not tried on hardware yet** |
 
 ## Parts
@@ -155,6 +157,16 @@ air conditioner.
 
 The decisions are in [`packages/climate_automation.h`](packages/climate_automation.h), tested on a PC by the programs in
 [`tests/`](tests/).
+
+### Timers
+
+| Timer | When it expires | Times |
+|---|---|---|
+| Off timer | switches off the air conditioner **and** both automations | 30 minutes to 8 hours |
+| On timer | enables the automations you choose; they turn the unit on only if the room needs it | 30 minutes to 12 hours |
+
+They work together: for example off in 1 hour and on in 8. They need no WiFi and go on after a power cut. If you switch everything
+off by hand, the off timer cancels itself. The **?** next to each one explains it on the page.
 
 ### If the WiFi goes down
 
