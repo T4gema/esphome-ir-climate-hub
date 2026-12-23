@@ -142,7 +142,7 @@ thermometer and set "Temperature correction" on the web page. Humidity is adjust
 |---|---|
 | Temperature automation | Heat: starts below target − tolerance. Cool: starts above target + tolerance. At the target the unit stays on and holds it, which suits inverters, and is switched off only 1° past it |
 | Humidity automation | dries above the maximum, down to 5 points below it, with the unit set 4° below the room |
-| Minimum pause | shortest time between two mode changes, to spare the compressor. A restart of the board clears it |
+| Minimum pause | shortest time between two mode changes, to spare the compressor. It also applies after a restart of the board |
 
 While heating or cooling, the setpoint of the unit moves by itself, 1° at a time and at most every 20 minutes, until the room
 matches the target. With both on, temperature comes first. Drying cools the room, so it never runs below target − tolerance. If the sensor stops
@@ -153,11 +153,21 @@ air conditioner.
 > IR is one-way: if an "off" message is lost, the page shows OFF while the unit keeps running. Check the aim (step 4 below)
 > before leaving it unattended.
 
-**No WiFi?** The automation keeps running. After 90 seconds the board opens its own network, named like the board, with the page at
-`http://192.168.4.1`. It also restarts every 15 minutes until the router is back.
-
 The decisions are in [`packages/climate_automation.h`](packages/climate_automation.h), tested on a PC by the programs in
 [`tests/`](tests/).
+
+### If the WiFi goes down
+
+The board keeps working: the automation does not need the network. After about 90 seconds without the router it also opens **its own
+WiFi network**, so you can still use the web page:
+
+1. On your phone, join the network **`ir-climate-hub`** (the `node_name` in [`ir-climate-hub.yaml`](ir-climate-hub.yaml)). The password is
+   the `ap_password` you chose in `secrets.yaml`.
+2. If the phone warns that there is no internet, stay connected. If the page does not open, turn mobile data off for a moment.
+3. Open **`http://192.168.4.1`** (not `https`) and log in with your usual `web_username` and `web_password`.
+
+The board keeps looking for the router and the network disappears once it is connected again. Seeing that network means the board
+cannot reach your WiFi: if the router is on, check `wifi_ssid`, `wifi_password` and the signal.
 
 ### Ideal ranges, sunrise and sunset
 

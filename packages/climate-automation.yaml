@@ -13,9 +13,9 @@ esphome:
     - packages/climate_automation.h
 
 globals:
-  - id: ac_last_change
+  - id: ac_last_change # in millis; starts at 1, so that a restart still waits for the minimum pause
     type: uint32_t
-    initial_value: "0"
+    initial_value: "1"
   - id: sht_last_reading
     type: uint32_t
     initial_value: "0"

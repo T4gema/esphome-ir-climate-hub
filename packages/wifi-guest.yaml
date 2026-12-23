@@ -4,6 +4,7 @@
 wifi:
   ssid: !secret wifi_guest_ssid
   password: !secret wifi_guest_password
+  reboot_timeout: 12h # same as in wifi.yaml
   power_save_mode: none
   ap:
     ssid: ${node_name}
