@@ -36,6 +36,35 @@ label span{display:block;margin-bottom:4px;font-size:.9rem;color:var(--muted)}
 .keys button{overflow-wrap:anywhere;padding:8px 6px}
 .keys button.empty{border-style:dashed;color:var(--muted)}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.toggle{border:0;padding:4px 2px;background:none;font-weight:inherit;text-align:left}
+.toggle::before{content:"\25B8";display:inline-block;width:1.3em;color:var(--acc)}
+.toggle[aria-expanded=true]::before{content:"\25BE"}
+/* Remote: dark in both themes, buttons are placed by name */
+.remote{--key:#3b4246;--on-key:#f3f5f5;display:flex;flex-direction:column;gap:20px;width:min(290px,100%);margin:16px auto 4px;padding:22px 20px 26px;border:1px solid #454c50;border-radius:36px;background:linear-gradient(#2b3033,#1e2224);color:#c3c9cb;box-shadow:0 6px 18px #0004}
+.remote button{display:grid;place-items:center;min-height:0;padding:0;border:0;background:var(--key);color:var(--on-key);touch-action:manipulation}
+.remote button:hover{background:#4a5257}
+.remote button:active{background:#5b656a;transform:scale(.95)}
+.remote button:disabled{opacity:1}
+.remote :focus-visible{outline-color:#63c9b6}
+.remote svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.row{display:grid;grid-template-columns:repeat(3,1fr);justify-items:center;align-items:center}
+.row.top{align-items:start}
+.round{display:grid;justify-items:center;gap:5px;font-size:.75rem;text-align:center}
+.round button{width:56px;height:56px;border-radius:50%}
+.remote .red{background:#c0392f;color:#fff}
+.remote .red:hover{background:#d2493e}
+.dpad{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);width:204px;height:204px;margin:0 auto;border-radius:50%;background:var(--key);overflow:hidden}
+.remote .dpad button{border-radius:0;background:none}
+.remote .dpad button:hover{background:#ffffff14}
+.remote .dpad .ok{margin:-4px;border-radius:50%;background:#262b2e;font-weight:700}
+.rocker{display:grid;justify-items:center;border-radius:30px;background:var(--key);font-size:.75rem;overflow:hidden}
+.remote .rocker button{width:60px;height:56px;border-radius:0;background:none;font-size:1.6rem;line-height:1}
+.remote .rocker button:hover{background:#ffffff14}
+.others{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.remote .others button{min-height:46px;padding:6px 8px;border-radius:23px;font-size:.9rem;overflow-wrap:anywhere}
+.digits{display:grid;grid-template-columns:repeat(3,56px);justify-content:center;gap:10px 22px}
+.remote .digits button{height:46px;border-radius:23px;font-size:1.1rem}
+.digits button:nth-child(10){grid-column:2}
 dialog{width:min(440px,calc(100vw - 24px));border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--card);color:var(--text)}
 dialog::backdrop{background:#0009}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:10px 16px;border-radius:8px;background:var(--text);color:var(--bg)}
@@ -111,31 +140,94 @@ async function save(change){
 }
 async function cleanup(ids){for(const i of ids)if(i)try{await api('delete?id='+i)}catch(e){}}
 
+// With more than one device each opens and closes; the browser remembers which. By default only the first is open.
+let opened={};try{opened=JSON.parse(localStorage.getItem('remotes'))||{}}catch(e){}
+const deviceKey=x=>x.c+'/'+x.n;
+function remember(x,open){opened[deviceKey(x)]=open;try{localStorage.setItem('remotes',JSON.stringify(opened))}catch(e){}}
+
+// The button name decides its place on the remote; unknown names go to the bottom, with their label.
+const ROLES=[['power',/^(power|on ?\/ ?off|standby)$/],['input',/^(input|source)$/],
+ ['up',/^up$/],['down',/^down$/],['left',/^left$/],['right',/^right$/],['ok',/^(ok|enter|select)$/],
+ ['back',/^(back|return)$/],['home',/^home$/],['menu',/^menu$/],['mute',/^mute$/],
+ ['vol+',/^(vol|volume) ?(\+|up)$/],['vol-',/^(vol|volume) ?(-|down)$/],['ch+',/^(ch|channel) ?(\+|up)$/],['ch-',/^(ch|channel) ?(-|down)$/],
+ ['light+',/^(brighter|light ?\+)$/],['light-',/^(dimmer|light ?-)$/]];
+function roleOf(name){
+  const n=name.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\u2212\u2013]/g,'-');
+  return /^\d$/.test(n)?n:(ROLES.find(([,re])=>re.test(n))||[])[0];
+}
+const ICONS={power:'M12 3v8M6.6 6.5a8 8 0 1 0 10.8 0',input:'M13 4h6v16h-6M4 12h11M11 8l4 4-4 4',back:'M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3',
+ home:'M4 11 12 4l8 7M6 10v10h12V10',menu:'M4 7h16M4 12h16M4 17h16',mute:'M4 9v6h4l5 4V5L8 9ZM17 9.5l5 5M22 9.5l-5 5',
+ up:'m6 15 6-6 6 6',down:'m6 9 6 6 6-6',left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6'};
+function icon(r){
+  const N='http://www.w3.org/2000/svg',s=document.createElementNS(N,'svg'),d=document.createElementNS(N,'path');
+  s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');d.setAttribute('d',ICONS[r]);s.append(d);return s;
+}
+function remote(x){
+  const box=el('div',null,'remote'),slot={},others=[];
+  for(const k of x.k)if(k.i){const r=roleOf(k.n);if(r&&!slot[r])slot[r]=k;else others.push(k)}
+  const has=(...l)=>l.some(r=>slot[r]);
+  const key=(k,what,cls)=>{
+    const b=el('button',typeof what==='string'?what:null,cls);if(typeof what!=='string')b.append(what);
+    b.title=k.n;b.setAttribute('aria-label',k.n);b.onclick=()=>send(b,k.i,x.r);return b;
+  };
+  const roundKey=(r,cls)=>{
+    if(!slot[r])return el('span');
+    const d=el('div',null,'round');d.append(key(slot[r],icon(r),cls),el('span',r==='power'?'':slot[r].n));return d;
+  };
+  const rocker=(base,label)=>{
+    if(!has(base+'+',base+'-'))return el('span');
+    const d=el('div',null,'rocker');
+    d.append(slot[base+'+']?key(slot[base+'+'],'+'):el('span'),el('span',label),slot[base+'-']?key(slot[base+'-'],'\u2212'):el('span'));return d;
+  };
+  const row=(f,top)=>{const d=el('div',null,top?'row top':'row');d.append(...f);box.append(d)},gap=()=>el('span');
+  if(has('power','input'))row(has('input')?[roundKey('power','red'),gap(),roundKey('input')]:[gap(),roundKey('power','red'),gap()],true);
+  if(has('up','down','left','right','ok')){
+    const d=el('div',null,'dpad');
+    for(const r of ['','up','','left','ok','right','','down',''])d.append(slot[r]?key(slot[r],r==='ok'?'OK':icon(r),r):el('span'));
+    box.append(d);
+  }
+  const nav3=['back','home','menu'].filter(q=>slot[q]).map(q=>roundKey(q));
+  if(nav3.length)row(nav3.length===1?[gap(),nav3[0],gap()]:nav3.length===2?[nav3[0],gap(),nav3[1]]:nav3,true);
+  if(has('vol+','vol-','ch+','ch-','mute'))row([rocker('vol','VOL'),roundKey('mute'),rocker('ch','CH')]);
+  if(has('light+','light-'))row([gap(),rocker('light','LIGHT'),gap()]);
+  const digits=[1,2,3,4,5,6,7,8,9,0].filter(n=>slot[n]);
+  if(digits.length){
+    // All ten digits: 0 goes in the middle. Only some: they simply follow each other
+    const d=el('div',null,digits.length===10?'digits':'others');for(const n of digits)d.append(key(slot[n],String(n)));box.append(d);
+  }
+  if(others.length){const d=el('div',null,'others');for(const k of others)d.append(key(k,k.n));box.append(d)}
+  return box;
+}
+
 function render(){
   const box=$('list');box.replaceChildren();
   if(!data.d.length){box.append(el('p','No devices yet. Add one, then learn the buttons from its remote.'));return}
+  const many=data.d.length>1;let first=true;
   for(const [c,[catName]] of Object.entries(CAT)){
     const items=data.d.map((x,i)=>[x,i]).filter(([x])=>(CAT[x.c]?x.c:'other')===c);
     if(!items.length)continue;
     box.append(el('h3',catName));
     for(const [x,i] of items){
-      const s=el('section',null,'device'),t=el('div',null,'head');
-      t.append(el('h2',x.n));
+      const s=el('section',null,'device'),t=el('div',null,'head'),h=el('h2',many?null:x.n),body=el('div');
       const a=el('div',null,'actions');a.style.marginTop=0;
-      const m=el('button',editing===i?'Done':'Edit buttons');m.onclick=()=>{editing=editing===i?null:i;render()};
+      const show=open=>{body.hidden=a.hidden=!open};
+      if(many){
+        const open=editing===i||(opened[deviceKey(x)]??first),b=el('button',x.n,'toggle');
+        b.setAttribute('aria-expanded',open);show(open);
+        b.onclick=()=>{const v=body.hidden;b.setAttribute('aria-expanded',v);show(v);remember(x,v)};
+        h.append(b);
+      }
+      first=false;
+      const m=el('button',editing===i?'Done':'Edit buttons');m.onclick=()=>{editing=editing===i?null:i;remember(x,true);render()};
       const o=el('button','Settings');o.onclick=()=>openDevice(i);
-      a.append(m,o);t.append(a);s.append(t);
-      const g=el('div',null,'keys');
-      x.k.forEach((k,j)=>{
-        if(editing!==i&&!k.i)return;
-        const b=el('button',k.n,k.i?'':'empty');
-        b.onclick=editing===i?()=>openKey(i,j):()=>send(b,k.i,x.r);
-        g.append(b);
-      });
-      if(editing===i){const b=el('button','+ Button','empty');b.onclick=()=>openKey(i,-1);g.append(b)}
-      s.append(g);
-      if(editing===i)s.append(el('p','Tap a button to learn it. Dashed ones are still empty.'));
-      else if(!x.k.some(k=>k.i))s.append(el('p','No buttons learned: tap "Edit buttons".'));
+      a.append(m,o);t.append(h,a);s.append(t,body);
+      if(editing===i){
+        const g=el('div',null,'keys');
+        x.k.forEach((k,j)=>{const b=el('button',k.n,k.i?'':'empty');b.onclick=()=>openKey(i,j);g.append(b)});
+        const b=el('button','+ Button','empty');b.onclick=()=>openKey(i,-1);g.append(b);
+        body.append(g,el('p','Tap a button to learn it. Dashed ones are still empty. The name decides the place on the remote: for example Home, Menu, Volume +, or a digit from 0 to 9.'));
+      }else if(x.k.some(k=>k.i))body.append(remote(x));
+      else body.append(el('p','No buttons learned: tap "Edit buttons".'));
       box.append(s);
     }
   }
@@ -162,6 +254,7 @@ $('dDev').querySelector('form').onsubmit=e=>{
   run(async()=>{
     const i=iDev;
     if(i<0)editing=data.d.length;
+    remember({c,n},true);
     try{await save(q=>{if(i<0)q.d.push({n,c,r,k:CAT[c][1].map(t=>({n:t,i:0}))});else Object.assign(q.d[i],{n,c,r})})}
     catch(e){if(i<0)editing=null;throw e}
     $('dDev').close();

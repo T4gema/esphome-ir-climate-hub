@@ -1,8 +1,11 @@
 # Climate automation running entirely on the ESP32: no internet or Home Assistant needed.
 # Needs sht41.yaml, infrared.yaml and web_server.yaml. Off by default. Decisions are in climate_automation.h.
-#   Temperature, Heat: on below (target - tolerance), off at the target
-#   Temperature, Cool: on above (target + tolerance), off at the target
+#   Temperature, Heat: on below (target - tolerance)
+#   Temperature, Cool: on above (target + tolerance)
 #   Humidity:          dries above the maximum, down to 5 points below it
+# At the target the unit stays on and holds it (good for inverters): the setpoint is corrected by 1 degree, at most
+# every 20 minutes, and the unit is switched off only 1 degree past the target.
+# Drying sets the unit 4 degrees below the room, otherwise it would only work on and off.
 # With both enabled temperature comes first. It never dries below (target - tolerance).
 # Turning the two switches off stops the automation, not the air conditioner.
 esphome:
@@ -130,21 +133,24 @@ interval:
       - lambda: |-
           using namespace automation_logic;
           auto status = [&](const std::string &t) { if (id(auto_status).state != t) id(auto_status).publish_state(t); };
+          const auto raw = id(ac).mode;
+          Mode now = raw == climate::CLIMATE_MODE_OFF ? OFF : raw == climate::CLIMATE_MODE_HEAT ? HEAT
+                     : raw == climate::CLIMATE_MODE_COOL ? COOL : raw == climate::CLIMATE_MODE_DRY ? DRY : OTHER;
           auto command = [&](Mode m, float t) {
             auto c = id(ac).make_call();
             c.set_mode(m == HEAT ? climate::CLIMATE_MODE_HEAT : m == COOL ? climate::CLIMATE_MODE_COOL
                        : m == DRY ? climate::CLIMATE_MODE_DRY : climate::CLIMATE_MODE_OFF);
             if (m != OFF) c.set_target_temperature(t);
             c.perform();
-            id(ac_auto_mode) = (int) m;
+            if (m != now) id(ac_auto_mode) = (int) m; // a correction does not change who turned it on
           };
-          const auto raw = id(ac).mode;
-          Mode now = raw == climate::CLIMATE_MODE_OFF ? OFF : raw == climate::CLIMATE_MODE_HEAT ? HEAT
-                     : raw == climate::CLIMATE_MODE_COOL ? COOL : raw == climate::CLIMATE_MODE_DRY ? DRY : OTHER;
           // Any change, manual ones included (remote or web page), restarts the minimum pause
           static int prev = -1;
           if (prev != -1 && (int) now != prev) id(ac_last_change) = millis();
           prev = (int) now;
+          static float prev_setpoint = NAN;
+          static uint32_t setpoint_since = 0;
+          if (id(ac).target_temperature != prev_setpoint) { prev_setpoint = id(ac).target_temperature; setpoint_since = millis(); }
 
           const bool enabled = id(auto_temp_enabled).state || id(auto_humidity_enabled).state;
           if (!enabled || (int) now != id(ac_auto_mode)) id(ac_auto_mode) = 0;
@@ -166,6 +172,7 @@ interval:
           const uint32_t pause = (uint32_t) id(auto_min_time).state * 60000UL, elapsed = millis() - id(ac_last_change);
           const int wait = id(ac_last_change) != 0 && elapsed < pause ? (int) ((pause - elapsed + 59999UL) / 60000UL) : 0;
           const auto s = decide({id(auto_temp_enabled).state, id(auto_humidity_enabled).state, id(auto_mode).current_option().str() == "Cool",
-                                 t, u, id(auto_temp).state, id(auto_tolerance).state, id(auto_humidity).state, now, ours, wait});
+                                 t, u, id(auto_temp).state, id(auto_tolerance).state, id(auto_humidity).state, now, ours, wait,
+                                 id(ac).target_temperature, (int) ((millis() - setpoint_since) / 60000UL)});
           if (s.send) command(s.mode, s.setpoint);
           status(s.status);
