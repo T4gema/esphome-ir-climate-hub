@@ -20,6 +20,7 @@ packages:
   - !include packages/climate-automation.yaml # on-device thermostat / dehumidifier, off by default
   - !include packages/climate-timers.yaml # off timer and on timer, needs climate-automation.yaml
   - !include packages/ir_remotes.yaml     # "Remotes" tab: learn any IR remote from the browser
+  - !include packages/history.yaml        # 7-day chart of temperature and humidity
   # - !include packages/sgp4x.yaml        # VOC index (SGP40 / SGP41)
 
 esp32:

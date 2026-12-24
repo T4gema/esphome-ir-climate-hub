@@ -18,6 +18,7 @@ off. No cloud, no app, no account, and it works without Home Assistant too.
   like a real remote, and with several devices each one opens and closes.
 - **Measures temperature and humidity** with an SHT41. Optional: VOC index (SGP40/41).
 - **On-device thermostat and dehumidifier**, together or separately, with a line that says what it is doing and why.
+- **7-day chart** of temperature and humidity, kept on the board: tap one of the two values to open it.
 - **Off timer and on timer**, for example off in 1 hour and warm again in the morning.
   Off by default.
 - **Tells you how the room feels**: ideal ranges for the season, dew point, next sunrise and sunset.
@@ -189,6 +190,14 @@ city in `secrets.yaml`. The ranges are general advice, not medical advice: sourc
 
 **Updating from an earlier version?** Add `latitude` and `longitude` to `secrets.yaml`, and `timezone` and
 `southern_hemisphere` to the substitutions. The automation settings have new names, so set them again.
+
+### Temperature and humidity chart
+
+![Chart](images/web-history.png)
+
+*Example data.* Tap Temperature or Humidity on the page, then choose 6 hours, 24 hours or 7 days. The board records 5-minute averages
+even when the page is closed. The history always takes the same 8 KB: the oldest points leave as new ones arrive. It is saved every
+30 minutes and before a restart, so a sudden power cut can lose up to the last half hour.
 
 ## 3D-printed case
 

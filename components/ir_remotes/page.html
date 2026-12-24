@@ -66,6 +66,19 @@ label span{display:block;margin-bottom:4px;font-size:.9rem;color:var(--muted)}
 .remote .digits button{height:46px;border-radius:23px;font-size:1.1rem}
 .digits button:nth-child(10){grid-column:2}
 dialog{width:min(440px,calc(100vw - 24px));border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--card);color:var(--text)}
+.history{width:min(760px,calc(100vw - 24px));--temp:#e0601c;--hum:#257de0}
+.ranges{display:flex;gap:8px;margin:14px 0 4px}
+.ranges button{flex:1;padding:8px 4px}
+.ranges button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}
+.chart{margin:16px 0 0}
+.chart figcaption{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;color:var(--muted);font-size:.9rem}
+.chart figcaption b{color:var(--text);font-size:1.3rem;font-weight:600}
+.chart figcaption span:last-child{margin-left:auto}
+.chart svg{display:block;width:100%;height:170px;touch-action:pan-y;font:12px system-ui,sans-serif;fill:var(--muted)}
+.chart path{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart line{stroke:var(--line)}
+.chart .aim{stroke:var(--muted)}
+@media(prefers-color-scheme:dark){.history{--temp:#e76624;--hum:#338ced}}
 dialog::backdrop{background:#0009}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:10px 16px;border-radius:8px;background:var(--text);color:var(--bg)}
 progress{width:100%;accent-color:var(--acc)}
@@ -109,6 +122,14 @@ progress{width:100%;accent-color:var(--acc)}
   <h2 id="hTitle"></h2>
   <p id="hText"></p>
   <div class="actions"><button data-close>Got it</button></div>
+</dialog>
+<dialog id="dHistory" class="history">
+  <h2>History</h2>
+  <div class="ranges" id="hRanges"><button data-hours="6">6 hours</button><button data-hours="24">24 hours</button><button data-hours="168">7 days</button></div>
+  <figure class="chart" id="gTemp"></figure>
+  <figure class="chart" id="gHum"></figure>
+  <p id="hNote"></p>
+  <div class="actions"><button data-close>Close</button></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
 
@@ -381,10 +402,14 @@ const HELP={
  'Off timer':"When it expires it switches off the air conditioner and both automations, which could otherwise turn it back on. If you switch everything off by hand before that, it cancels itself. To cancel it choose None.",
  'On timer':"When it expires it enables the automation, not the air conditioner itself: the automation turns it on if the room needs it. You can use it together with the off timer. To cancel it choose None.",
  'On timer: automations':"Which automations the on timer enables: temperature, humidity or both."};
+function rowName(row){
+  const c=row.children[1];
+  return c?[...c.childNodes].filter(n=>n.nodeType!==8&&!n.classList?.contains('help')).map(n=>n.textContent).join('').trim():'';
+}
 function addHelp(row){
   const c=row.children[1];if(!c)return;
   let b=c.querySelector('.help');
-  const name=[...c.childNodes].filter(n=>n!==b).map(n=>n.nodeType===8?'':n.textContent).join('').trim(),text=HELP[name];
+  const name=rowName(row),text=HELP[name];
   if(!text){if(b)b.remove();return}
   if(!b){
     b=c.ownerDocument.createElement('button');b.type='button';b.className='help';b.textContent='?';c.append(b);
@@ -392,6 +417,114 @@ function addHelp(row){
   }
   if(b.dataset.name!==name){b.dataset.name=name;b.title=text;b.setAttribute('aria-label','Help: '+name)}
 }
+// Temperature and humidity: the history kept by the board, instead of ESPHome's small chart that starts when the page opens.
+const HISTORY_CSS=`.entity-row.history{cursor:pointer}
+.entity-row.history>esp-entity-chart{display:none}
+.entity-row.history:focus-visible{outline:3px solid #0b8a78;outline-offset:-3px}`;
+function addHistory(row){
+  const yes=['Temperature','Humidity'].includes(rowName(row));
+  if(row.classList.contains('history')===yes)return;
+  row.classList.toggle('history',yes);
+  if(!yes){for(const a of ['tabindex','role','title'])row.removeAttribute(a);return}
+  row.tabIndex=0;row.setAttribute('role','button');row.title="Show the history";
+  if(row.dataset.history)return;row.dataset.history=1;
+  const open=e=>{if(!row.classList.contains('history'))return;e.stopImmediatePropagation();e.preventDefault();openHistory()};
+  row.addEventListener('click',open,true);
+  row.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')open(e)});
+}
+let past=null,hours=24;try{hours=+localStorage.getItem('hours')||24}catch(e){}
+async function loadHistory(){
+  let r;try{r=await fetch('/climate_history/data',{cache:'no-store'})}catch(e){throw new Error('The board is not responding. Try again.')}
+  if(!r.ok)throw new Error('History not available');
+  const v=new DataView(await r.arrayBuffer()),period=v.getUint16(4,true),n=v.getUint16(6,true),now=Date.now()/1000,end=now-v.getUint32(0,true);
+  const p=[];
+  for(let i=0;i<=n;i++){
+    const g=(k,s)=>{const x=v.getInt16(8+i*4+k,true);return x===-32768?null:x/s};
+    p.push({s:i===n?now:end-(n-1-i)*period-period/2,t:g(0,100),u:g(2,10)});
+  }
+  past={now,period,p};
+}
+function openHistory(){run(async()=>{await loadHistory();$('dHistory').showModal();drawHistory()})}
+function drawHistory(){
+  for(const b of $('hRanges').children)b.setAttribute('aria-pressed',+b.dataset.hours===hours);
+  const {now,period,p}=past,from=now-hours*3600;
+  // A point every 5 minutes, 10 minutes or 1 hour: the line stays readable over 7 days too
+  const step=hours===6?period:hours===24?600:3600,buckets=[];
+  let g=null;
+  for(const x of p){
+    if(x.s<from)continue;
+    const k=Math.floor(x.s/step);
+    if(!g||g.k!==k){g={k,s:0,n:0,t:[],u:[]};buckets.push(g)}
+    g.s+=x.s;g.n++;if(x.t!==null)g.t.push(x.t);if(x.u!==null)g.u.push(x.u);
+  }
+  const m=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  const series=buckets.map(g=>({s:g.s/g.n,t:m(g.t),u:m(g.u)})),raw=p.filter(x=>x.s>=from);
+  const aims=[];
+  const aim=i=>aims.forEach(f=>f(i));
+  aims.push(chart($('gTemp'),'Temperature','t',1,'\u00b0','var(--temp)',4,series,raw,from,now,step,aim));
+  aims.push(chart($('gHum'),'Humidity','u',0,'%','var(--hum)',20,series,raw,from,now,step,aim));
+  const first=p.find(x=>x.t!==null),age=first?(now-first.s)/3600:0;
+  $('hNote').textContent=age<hours-.5?'Recording for '+(age<1?'less than an hour':age<48?Math.floor(age)+(age<2?' hour':' hours'):Math.floor(age/24)+' days')+' so far: the chart will fill up.':'';
+}
+function chart(box,title,k,digits,un,color,least,series,raw,from,now,step,aim){
+  const num=x=>x.toFixed(digits)+un,val=raw.map(x=>x[k]).filter(x=>x!==null);
+  const cap=el('figcaption'),b=el('b'),when=el('span'),summary=el('span');
+  cap.append(el('span',title),b,when,summary);box.replaceChildren(cap);
+  if(!val.length){b.textContent='no data';return()=>{}}
+  const lo=Math.min(...val),hi=Math.max(...val),latest=val[val.length-1];
+  summary.textContent='min '+num(lo)+' \u00b7 average '+num(val.reduce((x,y)=>x+y,0)/val.length)+' \u00b7 max '+num(hi);
+  const W=Math.max(240,box.clientWidth),H=170,sx=36,dx=W-8,top=12,bottom=H-24;
+  // Scale: never narrower than "least", or a few tenths would look like big swings
+  let a=lo,z=hi;if(z-a<least){const c=(a+z)/2;a=c-least/2;z=c+least/2}
+  const tick=[1,2,5,10,20,50].find(t=>(z-a)/t<=5)||100;a=Math.floor(a/tick)*tick;z=Math.ceil(z/tick)*tick;
+  if(k==='u'){a=Math.max(0,a);z=Math.min(100,z)}
+  const X=s=>sx+(s-from)/(now-from)*(dx-sx),Y=v=>bottom-(v-a)/(z-a)*(bottom-top);
+  const S='http://www.w3.org/2000/svg',n=(t,at,te)=>{const e=document.createElementNS(S,t);for(const q in at)e.setAttribute(q,at[q]);if(te!=null)e.textContent=te;return e};
+  const g=n('svg',{viewBox:`0 0 ${W} ${H}`,role:'img',tabindex:0,'aria-label':title+', last '+(hours===168?'7 days':hours+' hours')+': now '+num(latest)+', '+summary.textContent});
+  for(let v=a;v<=z+1e-9;v+=tick)g.append(n('line',{x1:sx,x2:dx,y1:Y(v),y2:Y(v)}),n('text',{x:sx-6,y:Y(v)+4,'text-anchor':'end'},v+un));
+  // Time ticks on round local hours, or at midnight for 7 days
+  const every=hours===6?(W<420?2:1):hours===24?(W<420?6:3):24,d=new Date(from*1000);
+  d.setMinutes(0,0,0);if(hours===168)d.setHours(0);
+  for(;d.getTime()/1000<=now;hours===168?d.setDate(d.getDate()+1):d.setHours(d.getHours()+1)){
+    const s=d.getTime()/1000;if(s<from||(hours!==168&&d.getHours()%every))continue;
+    const x=X(s);if(x<sx+8||x>dx-14)continue;
+    g.append(n('line',{x1:x,x2:x,y1:bottom,y2:bottom+4}),n('text',{x,y:H-6,'text-anchor':'middle'},hours===168?d.toLocaleDateString('en',W<520?{weekday:'short'}:{weekday:'short',day:'numeric'}):String(d.getHours()).padStart(2,'0')+':00'));
+  }
+  // The line breaks where data is missing
+  let tr='',prev=null;
+  for(const p of series){
+    if(p[k]===null){prev=null;continue}
+    const c=X(p.s).toFixed(1)+' '+Y(p[k]).toFixed(1);
+    tr+=prev!==null&&p.s-prev<step*2.5?'L'+c:'M'+c+'h.01';prev=p.s;
+  }
+  const path=n('path',{d:tr});path.style.stroke=color;
+  const hair=n('line',{class:'aim',y1:top,y2:bottom}),dot=n('circle',{r:4.5,'stroke-width':2});
+  dot.style.fill=color;dot.style.stroke='var(--card)';
+  g.append(path,hair,dot);box.append(g);
+  let chosen=null;
+  const place=i=>{
+    chosen=i;const p=i===null?null:series[i],ok=p&&p[k]!==null;
+    hair.style.display=p?'':'none';dot.style.display=ok?'':'none';
+    if(p){hair.setAttribute('x1',X(p.s));hair.setAttribute('x2',X(p.s))}
+    if(ok){dot.setAttribute('cx',X(p.s));dot.setAttribute('cy',Y(p[k]))}
+    b.textContent=p?(ok?num(p[k]):'\u2013'):num(latest);
+    when.textContent=p?new Date(p.s*1000).toLocaleString('en',hours===6?{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}:{weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}):'now';
+  };
+  const find=e=>{
+    const r=g.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width;let m=0;
+    series.forEach((p,i)=>{if(Math.abs(X(p.s)-x)<Math.abs(X(series[m].s)-x))m=i});aim(m);
+  };
+  g.addEventListener('pointermove',find);g.addEventListener('pointerdown',find);
+  g.addEventListener('pointerleave',()=>aim(null));g.addEventListener('blur',()=>aim(null));
+  g.addEventListener('keydown',e=>{
+    const v={ArrowLeft:-1,ArrowRight:1}[e.key];if(!v)return;e.preventDefault();
+    aim(Math.min(series.length-1,Math.max(0,(chosen??series.length)+v)));
+  });
+  place(null);return place;
+}
+for(const b of $('hRanges').children)b.onclick=()=>{hours=+b.dataset.hours;try{localStorage.setItem('hours',hours)}catch(e){}drawHistory()};
+window.addEventListener('resize',()=>{if($('dHistory').open)drawHistory()});
+setInterval(()=>{if($('dHistory').open&&!document.hidden&&!$('dHistory').querySelector('svg:hover'))loadHistory().then(drawHistory).catch(()=>{})},60000);
 const CLOSED=['Diagnostic','Diagnostics','Debug Log']; // closed until opened; the browser remembers
 let sections={};try{sections=JSON.parse(localStorage.getItem('sections'))||{}}catch(e){}
 function setupSection(h){
@@ -411,11 +544,11 @@ function adaptPanel(n,w){
   for(const e of n.querySelectorAll('*')){
     const r=e.shadowRoot;if(!r)continue;
     if(!styled.has(r)&&r.querySelector('.entity-row,.tab-header,.flex-grid-half')){
-      const c=new w.CSSStyleSheet();c.replaceSync(SECTIONS_CSS+PHONE_CSS+CSS_HELP);
+      const c=new w.CSSStyleSheet();c.replaceSync(SECTIONS_CSS+PHONE_CSS+CSS_HELP+HISTORY_CSS);
       r.adoptedStyleSheets=[...r.adoptedStyleSheets,c];styled.add(r);
     }
     r.querySelectorAll('.tab-header').forEach(setupSection);
-    r.querySelectorAll('.entity-row').forEach(addHelp);
+    r.querySelectorAll('.entity-row').forEach(r=>{addHelp(r);addHistory(r)});
     adaptPanel(r,w);
   }
 }

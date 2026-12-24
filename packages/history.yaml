@@ -1,0 +1,13 @@
+# Chart of temperature and humidity: 5-minute averages for 7 days, saved every 30 minutes and before a restart.
+# Always the same 8 KB, overwritten each time. Tap one of the two values on the page to open it.
+# Needs sht41.yaml, comfort.yaml (for the time) and ir_remotes.yaml (the page).
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [climate_history]
+
+climate_history:
+  time_id: clock_time
+  temperature: temperature
+  humidity: humidity
